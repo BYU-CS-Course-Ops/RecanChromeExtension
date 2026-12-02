@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { MAX_FILE_CHARS, MAX_TOP_BOTTOM_PERCENT, MAX_SNIPPET_CHARS, MIN_PASTED_LINES, documentAt, evaluateSession, evaluateSummaryJson } from "../src/flags.js";
+import { MAX_FILE_CHARS, MAX_TOP_BOTTOM_PERCENT, MAX_SNIPPET_CHARS, MIN_PASTED_LINES, documentAt, isSingleImport, evaluateSession, evaluateSummaryJson } from "../src/flags.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 let checks = 0;
@@ -44,6 +44,19 @@ test("top to bottom: flagged only when the score is over 80", () => {
   assert.equal(unknown.topBottomPercent, null);
   assert.equal(evaluateSession(session([])).flagged, false);
   assert.equal(evaluateSession(session([]), 95).flagged, true);
+});
+
+test("a paste of a single import line is not flagged", () => {
+  for (const text of ["import sys", "import sys\n", "import os, sys", "import numpy as np", "from random import randint", "from math import (pi, e)", "from x.y import *", "  import sys  "]) {
+    assert.equal(isSingleImport(text), true, text);
+    assert.equal(evaluateSession(session([paste(text, "2026-10-04T02:10:00.000000Z")])).flags.unapprovedPastes, false, text);
+  }
+  for (const text of ["import sys\nimport os", "import sys\nprint(1)", "x = 1", "print('import sys')", "import", "from x import", "import sys; x = compute(1)", ""]) {
+    assert.equal(isSingleImport(text), false, text);
+  }
+  const mixed = evaluateSession(session([paste("import sys", "2026-10-04T02:10:00.000000Z"), paste("x = 1\ny = 2", "2026-10-04T02:20:00.000000Z")]));
+  assert.equal(mixed.unapproved.count, 1);
+  assert.equal(mixed.flags.unapprovedPastes, true);
 });
 
 test("no pastes: count 0 and no snippets", () => {

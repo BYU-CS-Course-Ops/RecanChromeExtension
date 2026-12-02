@@ -20,6 +20,14 @@ export const MAX_SNIPPET_CHARS = 20000;
 // this many characters around the paste.
 export const MAX_FILE_CHARS = 100000;
 
+// A paste of just one import line ("import sys", "from random import randint") isn't flagged: it's not counted or shown.
+const SINGLE_IMPORT = /^[ \t]*(?:import[ \t]+[\w.]+(?:[ \t]+as[ \t]+\w+)?(?:[ \t]*,[ \t]*[\w.]+(?:[ \t]+as[ \t]+\w+)?)*|from[ \t]+[\w.]+[ \t]+import[ \t]+(?:\*|[\w, \t]+(?:[ \t]+as[ \t]+\w+)?|\([\w, \t]*\)))[ \t]*;?[ \t]*$/;
+/** Is this pasted text a single import line (a trailing newline is fine)? */
+export const isSingleImport = (text) => {
+  const lines = String(text ?? "").replace(/\r\n?/g, "\n").replace(/\n+$/, "").split("\n");
+  return lines.length === 1 && SINGLE_IMPORT.test(lines[0]);
+};
+
 const IDLE_KINDS = new Set(["idle_gap", "unfocused"]);
 
 /**
@@ -144,7 +152,7 @@ export function evaluateSession(session, topBottomPercent = null) {
   const activeSeconds = Math.max(0, totalSeconds - idleSeconds);
 
   const pastedLines = (a) => a.line_count ?? String(a.fragment ?? "").split("\n").length;
-  const pastes = (session.annotations || []).filter((a) => a.kind === "unapproved_paste" && pastedLines(a) >= MIN_PASTED_LINES);
+  const pastes = (session.annotations || []).filter((a) => a.kind === "unapproved_paste" && pastedLines(a) >= MIN_PASTED_LINES && !isSingleImport(a.fragment));
   const unapproved = {
     count: pastes.length,
     chars: pastes.reduce((n, a) => n + (a.char_count || 0), 0),
