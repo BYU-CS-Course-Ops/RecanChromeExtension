@@ -7,8 +7,8 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const source = readFileSync(resolve(root, "src/settings.js"), "utf8");
-const { WEBRECAN_DEFAULTS, webrecanIgnored, webrecanCompareFiles, webrecanNormalize, webrecanIsDeadlineField, webrecanParseDateTime, webrecanFormatDateTime, webrecanTodayEndOfDay, webrecanIsAboutNow, webrecanMonthGrid } = new Function(
-  `${source}; return { WEBRECAN_DEFAULTS, webrecanIgnored, webrecanCompareFiles, webrecanNormalize, webrecanIsDeadlineField, webrecanParseDateTime, webrecanFormatDateTime, webrecanTodayEndOfDay, webrecanIsAboutNow, webrecanMonthGrid };`,
+const { WEBRECAN_DEFAULTS, webrecanIgnored, webrecanCompareFiles, webrecanNormalize, webrecanIsDeadlineField, webrecanParseDateTime, webrecanFormatDateTime, webrecanTodayEndOfDay, webrecanIsAboutNow, webrecanMonthGrid, webrecanIsAiItemPoints, webrecanAdjustmentFor, webrecanAutograderCandidates } = new Function(
+  `${source}; return { WEBRECAN_DEFAULTS, webrecanIgnored, webrecanCompareFiles, webrecanNormalize, webrecanIsDeadlineField, webrecanParseDateTime, webrecanFormatDateTime, webrecanTodayEndOfDay, webrecanIsAboutNow, webrecanMonthGrid, webrecanIsAiItemPoints, webrecanAdjustmentFor, webrecanAutograderCandidates };`,
 )();
 
 // ---- hidden files ----
@@ -109,15 +109,43 @@ assert.equal(webrecanMonthGrid(2027, 2).filter((cell) => cell.inMonth).length, 2
 assert.equal(WEBRECAN_DEFAULTS.extensionPicker, true);
 console.log("ok   the Add Extension form: which fields get the picker, date and time conversion, and the calendar grid");
 
+// ---- the AI rubric item ----
+assert.equal(WEBRECAN_DEFAULTS.aiAdjustment, true, "on by default");
+for (const text of ["-19.0", "-19", "−19.0", " -18.0 ", "-18", "−18.0"]) assert.equal(webrecanIsAiItemPoints(text), true, text);
+for (const text of ["-17.0", "-20.0", "19.0", "18", "+19", "0", "", null, "This code seems like AI"]) assert.equal(webrecanIsAiItemPoints(text), false, String(text));
+assert.equal(webrecanAdjustmentFor("100.0"), "-100");
+assert.equal(webrecanAdjustmentFor("85.5"), "-85.5");
+assert.equal(webrecanAdjustmentFor(" 12.250 "), "-12.25");
+assert.equal(webrecanAdjustmentFor("1,000.0"), "-1000");
+assert.equal(webrecanAdjustmentFor("0.0"), null, "nothing to take off");
+assert.equal(webrecanAdjustmentFor("-3"), null);
+assert.equal(webrecanAdjustmentFor(""), null);
+assert.equal(webrecanAdjustmentFor(null), null);
+const quality = "/courses/1372849/questions/74653456/submissions/4418164618/grade";
+assert.deepEqual(webrecanAutograderCandidates(quality, []), ["/courses/1372849/questions/74653455/submissions/4418164617/grade"], "the numbers one before");
+assert.deepEqual(
+  webrecanAutograderCandidates(quality, [
+    "/courses/1372849/questions/74653455/submissions/4418164617/grade", // the same page as the guess: listed once
+    "/courses/1372849/questions/74653450/submissions/4418164000/grade", // another student: too far
+    "/courses/999/questions/74653455/submissions/4418164617/grade", // another course
+    "/courses/1372849/questions/74653456/submissions/4418164618/grade", // this page itself
+    "/courses/1372849/assignments/8496144/review_grades",
+  ]),
+  ["/courses/1372849/questions/74653455/submissions/4418164617/grade"],
+);
+assert.deepEqual(webrecanAutograderCandidates(quality, ["https://www.gradescope.com/courses/1372849/questions/74653457/submissions/4418164619/grade/"])[0], "/courses/1372849/questions/74653457/submissions/4418164619/grade", "links come before the guess");
+assert.deepEqual(webrecanAutograderCandidates("/courses/1/assignments/2/submissions/3", []), [], "not a grade page");
+console.log("ok   the AI rubric items: recognizing them by their points, the adjustment, and where the autograder page may be");
+
 // ---- wiring ----
 const manifest = JSON.parse(readFileSync(resolve(root, "manifest.json"), "utf8"));
-assert.deepEqual(manifest.content_scripts[0].js, ["src/settings.js", "src/extension-times.js", "src/content.js"], "settings.js loads before the scripts that use it");
+assert.deepEqual(manifest.content_scripts[0].js, ["src/settings.js", "src/extension-times.js", "src/ai-adjustment.js", "src/content.js"], "settings.js loads before the scripts that use it");
 assert.equal(manifest.action.default_popup, "src/popup.html");
 const mainWorld = manifest.content_scripts.find((entry) => entry.world === "MAIN");
 assert.deepEqual(mainWorld?.js, ["src/main-world-picker.js"], "the page-world script is declared to run in the page's own world");
 assert.equal(mainWorld.run_at, "document_start", "and early, before the page can call showPicker()");
 assert.deepEqual(mainWorld.matches, manifest.content_scripts[0].matches);
-for (const file of ["src/popup.html", "src/popup.js", "src/popup.css", "src/settings.js", "src/extension-times.js", "src/main-world-picker.js"]) assert.ok(existsSync(resolve(root, file)), `${file} exists`);
+for (const file of ["src/popup.html", "src/popup.js", "src/popup.css", "src/settings.js", "src/extension-times.js", "src/ai-adjustment.js", "src/main-world-picker.js"]) assert.ok(existsSync(resolve(root, file)), `${file} exists`);
 const html = readFileSync(resolve(root, "src/popup.html"), "utf8");
 assert.ok(html.indexOf('src="settings.js"') > -1 && html.indexOf('src="settings.js"') < html.indexOf('src="popup.js"'), "the popup loads settings.js first");
 assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/i.test(html), "no inline scripts (the extension's content security policy forbids them)");

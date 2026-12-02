@@ -10,6 +10,7 @@ const WEBRECAN_DEFAULTS = {
   sortOrder: "recordings", // "recordings" (recordings first), "python" (.py files first) or "default" (Gradescope's order)
   autoCollapse: true, // collapse the file Gradescope opens by default
   extensionPicker: true, // on the Add Extension form, WebRecan's own date and time picker for the due and late due date fields (src/extension-times.js)
+  aiAdjustment: true, // marking a rubric item that takes off 19 or 18 points ("This code seems like AI") fills the Point Adjustment with minus the autograder's score (src/ai-adjustment.js)
 };
 
 const WEBRECAN_SORT_ORDERS = ["recordings", "python", "default"];
@@ -87,4 +88,52 @@ function webrecanMonthGrid(year, month) {
     const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
     return { year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate(), inMonth: d.getMonth() === month - 1 };
   });
+}
+
+// ---- the AI rubric item (see ai-adjustment.js) ----
+
+// The rubric items that mean "this code seems like AI", told apart by the points they take off (the item's number
+// depends on the rubric's order, and its wording can change).
+const WEBRECAN_AI_ITEM_POINTS = [-19, -18];
+
+/** Is this the points button's text ("-19.0", or with Gradescope's "−" sign) of one of those rubric items? */
+function webrecanIsAiItemPoints(pointsText) {
+  const points = Number.parseFloat(String(pointsText ?? "").replace(/[\u2212\u2013\u2014]/g, "-").replace(/,/g, "").trim());
+  return Number.isFinite(points) && WEBRECAN_AI_ITEM_POINTS.includes(points);
+}
+
+/** The Point Adjustment for an autograder score: minus the score ("100.0" -> "-100"); null if there is nothing to take off. */
+function webrecanAdjustmentFor(scoreText) {
+  const score = Number.parseFloat(String(scoreText ?? "").replace(/,/g, ""));
+  if (!Number.isFinite(score) || score <= 0) return null;
+  return String(-Math.round(score * 1000) / 1000);
+}
+
+/**
+ * Where the autograder's grade page may be, best guess first, from the grade page we are on (/courses/C/questions/Q/
+ * submissions/S/grade): links on the page to other questions' grade pages of this submission's course, then the
+ * question and submission one before this one (how they've been numbered so far). Each is verified before it's used.
+ */
+function webrecanAutograderCandidates(pathname, hrefs = []) {
+  const here = /^\/courses\/(\d+)\/questions\/(\d+)\/submissions\/(\d+)\/grade\/?$/.exec(pathname);
+  if (!here) return [];
+  const [, course, question, submission] = here;
+  const out = [];
+  const add = (path) => {
+    if (path !== pathname && !out.includes(path)) out.push(path);
+  };
+  const guess = `/courses/${course}/questions/${Number(question) - 1}/submissions/${Number(submission) - 1}/grade`;
+  for (const href of hrefs) {
+    let path;
+    try {
+      path = new URL(href, "https://www.gradescope.com").pathname;
+    } catch {
+      continue;
+    }
+    const m = /^\/courses\/(\d+)\/questions\/(\d+)\/submissions\/(\d+)\/grade\/?$/.exec(path);
+    // Another question's page for the same student: its submission id is near ours (no next/previous student links)
+    if (m && m[1] === course && m[2] !== question && Math.abs(Number(m[3]) - Number(submission)) <= 3) add(path.replace(/\/$/, ""));
+  }
+  add(guess);
+  return out;
 }

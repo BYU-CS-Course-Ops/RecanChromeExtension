@@ -203,6 +203,13 @@ so they follow your Chrome profile to another computer when sync is on.
   (Gradescope opens the browser's picker itself then; `src/main-world-picker.js`, which runs in the page's own world,
   hands that over). The release date and the edit form keep the browser's picker. Turn it off with the switch in the
   popup.
+- **"This code seems like AI" adjustment.** On a grade page, marking the **This code seems like AI** rubric item (found by
+  the points it takes off: **-19.0** or **-18.0**, set in `src/settings.js`) fills the **Point Adjustment** box with minus the autograder's score (100.0/100.0 gives `-100`); unmarking it clears what
+  was filled. The autograder is another question of the same assignment, so its grade page is loaded in a hidden frame
+  (a link on the page, else the question and submission numbers one before this page's) and used only if it says
+  "Autograder Results" and shows a total. A box that already has something else in it is left alone, and so is a change
+  Gradescope makes by itself when you move to another student. If the score can't be found, the box is left empty and
+  the console says so. Turn it off with the switch in the popup. The code is `src/ai-adjustment.js`.
 
 The rules and defaults are in `src/settings.js`; the popup is `src/popup.html`, `popup.js` and `popup.css`.
 
@@ -267,7 +274,7 @@ and checks the output is **identical** for both things the extension uses: the p
 (`recan summary --json ... --exclude .html`). `RECAN` is your installed `recan` command (it needs recan's Python
 dependencies). To include starter code, also set `STARTER_DIR=<folder of the assignment's starter .py files>`.
 `node test/flags.mjs [folder of .gz recordings]` checks how recan's analysis becomes the flags and the pasted-code snippets,
-including rebuilding the whole file at a paste (with a folder, it also compares them with recan's real output). `node test/tabreturn.mjs` checks the return-to-Gradescope behavior with stand-ins for Chrome's tab APIs. `node test/previous-submissions.mjs` checks how the Previous Submission(s) test is read. `node test/instructions.mjs` checks that a paste from the instructions is approved only when the instructions are passed in, and `node test/test-output.mjs` does the same for the expected test output. `node test/cross-file.mjs` checks that code moved between two files' recordings is an internal paste only when both are analyzed together. `node test/settings.mjs` checks the hide and sort rules, `node test/popup.mjs` checks the toolbar popup and `node test/extension-times.mjs` checks the date picker on the Add an Extension form. Run the parity test after every upstream update. `python3 test/gen_synthetic.py <folder>` writes extra edge-case recordings.
+including rebuilding the whole file at a paste (with a folder, it also compares them with recan's real output). `node test/tabreturn.mjs` checks the return-to-Gradescope behavior with stand-ins for Chrome's tab APIs. `node test/previous-submissions.mjs` checks how the Previous Submission(s) test is read. `node test/instructions.mjs` checks that a paste from the instructions is approved only when the instructions are passed in, and `node test/test-output.mjs` does the same for the expected test output. `node test/cross-file.mjs` checks that code moved between two files' recordings is an internal paste only when both are analyzed together. `node test/settings.mjs` checks the hide and sort rules, `node test/popup.mjs` checks the toolbar popup and `node test/extension-times.mjs` checks the date picker on the Add an Extension form and `node test/ai-adjustment.mjs` checks the AI rubric item's point adjustment. Run the parity test after every upstream update. `python3 test/gen_synthetic.py <folder>` writes extra edge-case recordings.
 
 > [!WARNING]
 > Keep real recordings out of this repo; they're student work (`*.gz` is git-ignored).
@@ -297,6 +304,7 @@ src/                 content.js + content.css   the buttons, red flag, "?" popov
                      settings.js                the settings, their defaults, and the hide/sort rules (page script + popup)
                      popup.*                    the toolbar popup where the settings are changed
                      extension-times.js         WebRecan's date and time picker on the Add an Extension form (Extensions page)
+                     ai-adjustment.js           "This code seems like AI" fills the Point Adjustment with minus the autograder's score
                      main-world-picker.js       runs in the page's own world: hands Gradescope's showPicker() call to the picker
                      viewer.*, sandbox.*        the tab that shows the recan player
 shims/               pydivsufsort.py stand-in
