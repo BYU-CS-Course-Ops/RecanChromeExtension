@@ -58,10 +58,12 @@ const minFunctions = (title) => limitFor(MIN_FUNCTIONS, title, DEFAULT_MIN_FUNCT
 
 const lowActive = (e) => e.activeSeconds < minActiveSeconds(page.assignmentTitle);
 // The recording's flags with the time check judged against this assignment's minimum.
-const isFlagged = (e) => lowActive(e) || e.flags.unapprovedPastes || e.flags.starterMismatch;
+const isFlagged = (e) => lowActive(e) || e.flags.unapprovedPastes || e.flags.starterMismatch || !!e.flags.topToBottom;
 // ---- end per-assignment limits ----
 // Progress checks are meant to be short: a total recording time (idle included) over this is flagged.
 const MAX_PROGRESS_CHECK_SECONDS = 2 * 60 * 60;
+// Over this percent written strictly top to bottom is flagged (same number as src/flags.js, which content.js cannot import).
+const MAX_TOP_BOTTOM_PERCENT = 80;
 const isProgressCheck = (title) => /progress\s*check/i.test(title || "");
 const tooLong = (e) => isProgressCheck(page.assignmentTitle) && e.totalSeconds > MAX_PROGRESS_CHECK_SECONDS;
 
@@ -684,6 +686,19 @@ function fillPopover(ctl) {
           : undefined,
       ),
     );
+    // Not shown when the score couldn't be worked out (the recan in use has no top-to-bottom measure)
+    if (e.topBottomPercent != null) {
+      parts.push(
+        row(
+          !!e.flags.topToBottom,
+          "Top to bottom",
+          `${Math.round(e.topBottomPercent)}% written in order`,
+          e.flags.topToBottom
+            ? `Over ${MAX_TOP_BOTTOM_PERCENT}%: the file was typed straight through from the top, as when copying an answer from another screen (high severity in recan).`
+            : undefined,
+        ),
+      );
+    }
     if (starterInfo && starterInfo !== "pending" && starterInfo.enabled) {
       if (e.starter === true) parts.push(row(false, "Starter code", "Matches"));
       else if (e.starter === false) parts.push(row(true, "Starter code", "Does not match"));

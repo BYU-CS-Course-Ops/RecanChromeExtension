@@ -8,7 +8,7 @@ It's the same as downloading the recording and running
 or the file left behind.
 
 It also checks every recording when the page opens. A button turns **red** when the recording has under
-2 minutes of non-idle time, has unapproved pastes, or doesn't start with the assignment's starter code, and an
+2 minutes of non-idle time, has unapproved pastes, doesn't start with the assignment's starter code, or is over 80% written top to bottom, and an
 **?** button next to every recording shows the details, and says why when it's red. See [When does a Run Recan button turn red?](#when-does-a-run-recan-button-turn-red)
 
 It also checks the student's Python files for code quality. A small box at the top of the page is **green** when every
@@ -337,6 +337,10 @@ When the recording has any of these (each recording is checked on its own):
   own file, or approved starter code.
 - **A starter-code mismatch.** The recording doesn't begin with the assignment's starter code. This is only checked if
   you set up [the optional starter-code step](#optional-starter-code-checks).
+- **Over 80% written top to bottom.** recan's "top to bottom" score (`recan/top_bottom.py`, the number the player
+  shows) is the share of the typed characters written strictly in order, as when copying an answer from another screen.
+  The extension works the score out with recan's own function (it isn't in `recan summary --json`), and the **?** card
+  has a "Top to bottom" row. The row is left out when the recan in use has no `top_bottom.py`.
 
 Recordings whose names start with `test` (like `test_words.recording.jsonl.gz`), or that have `input` or `output`
 anywhere in the name (like `words_output.recording.jsonl.gz`), are hidden along with the other test files, and so are

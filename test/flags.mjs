@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { MAX_FILE_CHARS, MAX_SNIPPET_CHARS, MIN_PASTED_LINES, documentAt, evaluateSession, evaluateSummaryJson } from "../src/flags.js";
+import { MAX_FILE_CHARS, MAX_TOP_BOTTOM_PERCENT, MAX_SNIPPET_CHARS, MIN_PASTED_LINES, documentAt, evaluateSession, evaluateSummaryJson } from "../src/flags.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 let checks = 0;
@@ -32,6 +32,18 @@ const paste = (fragment, at, extra = {}) => ({
   // Long enough to count, unless a test sets line_count itself.
   line_count: Math.max(MIN_PASTED_LINES, fragment.split("\n").length),
   ...extra,
+});
+
+test("top to bottom: flagged only when the score is over 80", () => {
+  assert.equal(MAX_TOP_BOTTOM_PERCENT, 80);
+  assert.equal(evaluateSession(session([]), 80.5).flags.topToBottom, true);
+  assert.equal(evaluateSession(session([]), 80).flags.topToBottom, false);
+  assert.equal(evaluateSession(session([]), 12).flags.topToBottom, false);
+  const unknown = evaluateSession(session([]), null); // nothing typed, or no top_bottom in this recan
+  assert.equal(unknown.flags.topToBottom, false);
+  assert.equal(unknown.topBottomPercent, null);
+  assert.equal(evaluateSession(session([])).flagged, false);
+  assert.equal(evaluateSession(session([]), 95).flagged, true);
 });
 
 test("no pastes: count 0 and no snippets", () => {

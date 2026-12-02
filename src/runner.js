@@ -85,3 +85,26 @@ export const generateHtml = (py, recordings, options) => runRecan(py, "view", re
 
 /** The analysis as JSON text, exactly as `recan summary --json ...` would print it. */
 export const generateSummary = (py, recordings, options) => runRecan(py, "summary", recordings, options);
+
+// recan's top-to-bottom score (the percent of the typed characters written in order) isn't in `recan summary --json`,
+// so it's worked out from the summary's own entries with recan's function. null for a recording with nothing typed, or
+// for every recording when the recan in use has no recan.top_bottom.
+const TOP_BOTTOM_PYTHON = `
+import json
+try:
+    from recan.top_bottom import top_to_bottom_percent
+except ImportError:
+    top_to_bottom_percent = None
+json.dumps([top_to_bottom_percent(s["entries"]) if top_to_bottom_percent else None for s in json.loads(SUMMARY_JSON)])
+`;
+
+/** The top-to-bottom percent of each session in the text \`recan summary --json\` printed, in order. */
+export function topBottomPercents(py, summaryJson) {
+  py.globals.set("SUMMARY_JSON", summaryJson);
+  try {
+    return JSON.parse(py.runPython(TOP_BOTTOM_PYTHON));
+  } catch (e) {
+    console.warn("[webrecan] couldn't work out the top-to-bottom score", e);
+    return JSON.parse(summaryJson).map(() => null);
+  }
+}

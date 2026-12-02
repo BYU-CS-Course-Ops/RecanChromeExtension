@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { loadPyodide } from "../vendor/pyodide/pyodide.mjs";
 import { evaluateSession } from "../src/flags.js";
-import { TA_OPTIONS, generateSummary, mountRecan } from "../src/runner.js";
+import { TA_OPTIONS, generateSummary, mountRecan, topBottomPercents } from "../src/runner.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const py = await loadPyodide({ indexURL: resolve(root, "vendor/pyodide/") });
@@ -46,3 +46,12 @@ assert.equal(together[0].document, "wrong_file");
 assert.equal(together[1].document, "right_file", "results come back in the order the files were sent");
 assert.equal(together[1].unapproved.count, 0, "together: the code came from the other file, so it is an internal paste");
 console.log("ok   a paste of code from another recording is internal only when both recordings are analyzed together");
+
+// The top-to-bottom score (src/runner.js topBottomPercents): code typed straight through scores high. (Skipped when the recan in use has no recan.top_bottom: every score is then null.)
+const typedSummary = generateSummary(py, [{ name: "000_wrong.recording.jsonl.gz", bytes: files.wrong }], TA_OPTIONS);
+const [score] = topBottomPercents(py, typedSummary);
+if (score === null) console.log("skip top-to-bottom score: this recan has no recan.top_bottom");
+else {
+  assert.ok(score > 80, `code typed straight through should score over 80, got ${score}`);
+  console.log(`ok   the top-to-bottom score (${Math.round(score)}% for typed code)`);
+}

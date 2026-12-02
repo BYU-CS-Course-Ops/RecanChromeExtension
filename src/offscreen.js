@@ -4,7 +4,7 @@
 import { loadPyodide } from "../vendor/pyodide/pyodide.mjs";
 import { evaluateSession, evaluateSummaryJson } from "./flags.js";
 import { checkQuality, mountChecker, summarizeQuality } from "./quality.js";
-import { TA_OPTIONS, generateHtml, generateSummary, mountRecan } from "./runner.js";
+import { TA_OPTIONS, generateHtml, generateSummary, mountRecan, topBottomPercents } from "./runner.js";
 import { loadDefaultApprovedPastes, loadIndex, loadInstructions, loadStarterFiles, loadTestOutput } from "./starter.js";
 
 const readBytes = async (path) => {
@@ -105,12 +105,13 @@ function analyzeGroup(siblings, folderId) {
         starterFiles(folderId),
         approvedPastes(folderId),
       ]);
-      const sessions = await serial(async () => {
+      const { sessions, scores } = await serial(async () => {
         const py = await getPython();
-        return JSON.parse(generateSummary(py, recordings, { ...TA_OPTIONS, starterCode, approvedPastes: approved }));
+        const summary = generateSummary(py, recordings, { ...TA_OPTIONS, starterCode, approvedPastes: approved });
+        return { sessions: JSON.parse(summary), scores: topBottomPercents(py, summary) };
       });
       if (sessions.length !== siblings.length) throw new Error("recan returned a different number of results than recordings");
-      return new Map(siblings.map((s, i) => [s.fileId, evaluateSession(sessions[i])]));
+      return new Map(siblings.map((s, i) => [s.fileId, evaluateSession(sessions[i], scores[i])]));
     })();
     promise.catch(() => groups.delete(key));
     groups.set(key, promise);
@@ -128,7 +129,8 @@ async function analyzeAlone(msg) {
     ]);
     alone.set(key, await serial(async () => {
       const py = await getPython();
-      return evaluateSummaryJson(generateSummary(py, [{ name: msg.name, bytes }], { ...TA_OPTIONS, starterCode, approvedPastes: approved }));
+      const summary = generateSummary(py, [{ name: msg.name, bytes }], { ...TA_OPTIONS, starterCode, approvedPastes: approved });
+      return evaluateSummaryJson(summary, topBottomPercents(py, summary));
     }));
   }
   return alone.get(key);

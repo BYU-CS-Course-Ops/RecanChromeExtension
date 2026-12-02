@@ -4,6 +4,10 @@
 
 export const MIN_ACTIVE_SECONDS = 2 * 60;
 
+// A recording with more than this percent of its typed characters written strictly top to bottom (like copying an
+// answer from another screen) is flagged. recan's player shows the same number as "top to bottom".
+export const MAX_TOP_BOTTOM_PERCENT = 80;
+
 // Unapproved pastes shorter than this many lines are ignored: not counted, not flagged, not
 // shown. Set to 1 to count every paste.
 export const MIN_PASTED_LINES = 1;
@@ -109,7 +113,7 @@ function fileAtPaste(session, annotation) {
   };
 }
 
-export function evaluateSession(session) {
+export function evaluateSession(session, topBottomPercent = null) {
   const startMs = Date.parse(session.start_time);
   const endMs = Date.parse(session.end_time);
   const hasTimes = Number.isFinite(startMs) && Number.isFinite(endMs);
@@ -167,6 +171,7 @@ export function evaluateSession(session) {
     lowActiveTime: activeSeconds < MIN_ACTIVE_SECONDS,
     unapprovedPastes: unapproved.count > 0,
     starterMismatch: starter === false,
+    topToBottom: topBottomPercent != null && topBottomPercent > MAX_TOP_BOTTOM_PERCENT,
   };
   return {
     document: session.document,
@@ -175,16 +180,17 @@ export function evaluateSession(session) {
     activeSeconds,
     unapproved,
     starter,
+    topBottomPercent, // null when it couldn't be worked out
     flags,
     flagged: Object.values(flags).some(Boolean),
   };
 }
 
 /** Parse the JSON `recan summary --json` printed for a single recording. */
-export function evaluateSummaryJson(text) {
+export function evaluateSummaryJson(text, topBottomPercents = []) {
   const sessions = JSON.parse(text);
   if (!sessions.length) throw new Error("recan produced no analysis for this recording");
-  return evaluateSession(sessions[0]);
+  return evaluateSession(sessions[0], topBottomPercents[0] ?? null);
 }
 
 export function formatDuration(seconds) {
