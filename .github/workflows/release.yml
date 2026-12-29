@@ -6,10 +6,13 @@
 # to the Discord channel behind the DISCORD_WEBHOOK_URL secret. Whoever downloads it unzips it and uses
 # chrome://extensions > Developer mode > Load unpacked: no setup scripts, no repo.
 #
+# The zip always carries the course content too (starter code, instructions and expected test output), so the
+# extension works out of the box.
+#
 # Secrets (repo Settings > Secrets and variables > Actions):
 #   DISCORD_WEBHOOK_URL      required to post to Discord (without it the zip is only kept as a workflow artifact)
-#   COURSE_CONTENT_TOKEN     optional: a token that can read BYU-CS-Course-Ops/CS110-course-content. With it the zip
-#                            also carries the starter code, instructions and test output; without it, it doesn't.
+#   COURSE_CONTENT_TOKEN     required: a token that can read BYU-CS-Course-Ops/CS110-course-content (a fine-grained
+#                            personal access token with read-only "Contents" access to that repo).
 name: Release
 
 on:
@@ -56,15 +59,19 @@ jobs:
         with:
           node-version: 22
 
-      # Pyodide, the latest recan (main of code-recording-analysis) and, when there is a token, the course content.
+      # Pyodide, the latest recan (main of code-recording-analysis) and the course content from the private course repo.
       - name: Set up the extension
         run: |
-          if [ -n "$COURSE_CONTENT_TOKEN" ]; then
-            git config --global url."https://x-access-token:${COURSE_CONTENT_TOKEN}@github.com/BYU-CS-Course-Ops/CS110-course-content.git".insteadOf "https://github.com/BYU-CS-Course-Ops/CS110-course-content.git"
-            node scripts/setup.mjs --with-course-content
-          else
-            node scripts/setup.mjs
+          if [ -z "$COURSE_CONTENT_TOKEN" ]; then
+            echo "::error::The COURSE_CONTENT_TOKEN secret isn't set, so the course content can't be bundled."
+            exit 1
           fi
+          git config --global url."https://x-access-token:${COURSE_CONTENT_TOKEN}@github.com/BYU-CS-Course-Ops/CS110-course-content.git".insteadOf "https://github.com/BYU-CS-Course-Ops/CS110-course-content.git"
+          node scripts/setup.mjs --with-course-content
+          # setup.mjs carries on when a course-content step fails; a release must not.
+          for file in starter-code.json instructions.json test-output.json; do
+            test -f "$file" || { echo "::error::$file wasn't created: the course content couldn't be fetched (does the token have access?)"; exit 1; }
+          done
 
       # Don't ship something that is broken (these need no course content or recordings).
       - name: Test
