@@ -1,6 +1,6 @@
 // Checks the reason the extension analyzes a submission's recordings together: code typed in one
 // file and pasted into another is an "internal paste" when recan sees both recordings, and an
-// unapproved paste when it sees only the second. Needs `node scripts/setup.mjs`.
+// unapproved paste when it sees only the second. Needs `node scripts/package-release.mjs --without-course-content`.
 //
 // Usage: node test/cross-file.mjs
 import assert from "node:assert/strict";

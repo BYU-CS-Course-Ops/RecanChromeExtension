@@ -2,7 +2,7 @@
 // and in regular Python, on every .py file in the folders you give it.
 //
 // Usage: [PYTHON=python3] node test/quality-parity.mjs <folder-or-file.py ...>
-// Needs `node scripts/setup.mjs` to have been run (for Pyodide). No recan needed.
+// Needs `node scripts/package-release.mjs --without-course-content` to have been run (for Pyodide). No recan needed.
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";

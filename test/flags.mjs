@@ -2,7 +2,7 @@
 //
 // Usage: node test/flags.mjs [folder-of-.gz-recordings]
 // The synthetic cases always run. With a folder of recordings (kept outside the repo: they are student
-// work) it also checks the snippets against recan's real output. Needs `node scripts/setup.mjs`.
+// work) it also checks the snippets against recan's real output. Needs `node scripts/package-release.mjs --without-course-content`.
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";

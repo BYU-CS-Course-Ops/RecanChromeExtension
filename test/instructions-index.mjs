@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { findInstructions } from "../scripts/instructions-index.mjs";
+import { findInstructions } from "../scripts/course-content.mjs";
 
 const root = mkdtempSync(join(tmpdir(), "instr-"));
 const canvas = join(root, "canvas");

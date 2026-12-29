@@ -1,5 +1,5 @@
 // Checks that the assignment's instructions, passed to recan as --approved-pastes, stop a paste of
-// sample output from the instructions being counted as an unapproved paste. Needs `node scripts/setup.mjs`.
+// sample output from the instructions being counted as an unapproved paste. Needs `node scripts/package-release.mjs --without-course-content`.
 //
 // Usage: node test/instructions.mjs
 import assert from "node:assert/strict";

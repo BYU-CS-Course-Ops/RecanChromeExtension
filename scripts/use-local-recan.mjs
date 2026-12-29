@@ -7,7 +7,7 @@
 // inside its own folder, so it has to be a copy) and points recan-files.json at it. Run it again after each
 // change to recan, then reload the extension.
 //
-// To go back to the released recan, run `node scripts/setup.mjs`: it rewrites recan-files.json from upstream/.
+// To go back to the released recan, run `node scripts/package-release.mjs --without-course-content`: it rewrites recan-files.json from upstream/.
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -36,4 +36,4 @@ try {
   // not a git checkout: fine
 }
 console.log(`local recan ${readFileSync(join(dest, "VERSION"), "utf8").trim()}${state}, copied from ${from}`);
-console.log("Reload the extension to use it. Run `node scripts/setup.mjs` to go back to the released recan.");
+console.log("Reload the extension to use it. Run `node scripts/package-release.mjs --without-course-content` to go back to the released recan.");

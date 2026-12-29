@@ -60,20 +60,9 @@ jobs:
         with:
           node-version: 22
 
-      # Pyodide and the latest recan (main of code-recording-analysis).
-      - name: Set up the extension
-        run: node scripts/setup.mjs
-
-      # Don't ship something that is broken (these need no course content or recordings).
-      - name: Test
-        run: |
-          for test in flags cross-file settings popup ai-adjustment extension-times tabreturn lock min-active previous-submissions undefined-names instructions-index; do
-            echo "== $test"
-            node "test/$test.mjs"
-          done
-
-      # Pulls the course content (starter code, instructions, test output) from the private course repo into temporary
-      # folders, copies what the extension needs into dist/WebRecan/, and deletes the clones. Fails if it can't.
+      # Gets Pyodide and the latest recan, pulls the course content (starter code, instructions, test output) from the
+      # private course repo into a temporary folder, copies what the extension needs into dist/WebRecan/, and deletes the
+      # clone. Fails if it can't. (It also leaves vendor/ and upstream/ for the tests below.)
       - name: Package
         id: build
         run: |
@@ -83,6 +72,14 @@ jobs:
           fi
           git config --global url."https://x-access-token:${COURSE_CONTENT_TOKEN}@github.com/BYU-CS-Course-Ops/CS110-course-content.git".insteadOf "https://github.com/BYU-CS-Course-Ops/CS110-course-content.git"
           node scripts/package-release.mjs
+
+      # Don't ship something broken: the zip is only posted if these pass (they need no course content or recordings).
+      - name: Test
+        run: |
+          for test in flags cross-file settings popup ai-adjustment extension-times tabreturn lock min-active previous-submissions undefined-names instructions-index; do
+            echo "== $test"
+            node "test/$test.mjs"
+          done
 
       - name: Zip
         run: |

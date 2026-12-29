@@ -3,7 +3,7 @@
 // Needs only Node: no npm, tar or shell, so it behaves the same on Windows, Mac and
 // Linux. The core files come from Pyodide's npm tarball (checked against the hash the
 // npm registry publishes); the wheels recan needs are checked against the hashes in
-// Pyodide's own lock file. Skipped if already present (see scripts/setup.mjs).
+// Pyodide's own lock file. Skipped if already present (package-release.mjs runs it).
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

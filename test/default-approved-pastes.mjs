@@ -1,5 +1,5 @@
 // Checks default-approved-pastes.txt: how it is split, and that pasting one of its entries is approved
-// for every assignment (it is passed to recan as --approved-pastes). Needs `node scripts/setup.mjs`.
+// for every assignment (it is passed to recan as --approved-pastes). Needs `node scripts/package-release.mjs --without-course-content`.
 //
 // Usage: node test/default-approved-pastes.mjs
 import assert from "node:assert/strict";

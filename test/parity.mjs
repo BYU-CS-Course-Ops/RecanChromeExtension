@@ -4,7 +4,7 @@
 //   recan summary <recording> --json [--starter-code ...] --exclude .html   (the data behind the red flag)
 //
 // Usage: RECAN=/path/to/recan [STARTER_DIR=folder-of-.py] node test/parity.mjs <dir-or-file.gz ...>
-// Run `node scripts/setup.mjs` first. Recordings are student work: keep them outside the repo.
+// Run `node scripts/package-release.mjs --without-course-content` first. Recordings are student work: keep them outside the repo.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdtempSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";

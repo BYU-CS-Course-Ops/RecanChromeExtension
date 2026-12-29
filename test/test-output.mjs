@@ -1,5 +1,5 @@
 // Checks that the expected test output (what Gradescope shows as "expected"), passed to recan as
-// --approved-pastes, stops a paste of it being counted as an unapproved paste. Needs `node scripts/setup.mjs`;
+// --approved-pastes, stops a paste of it being counted as an unapproved paste. Needs `node scripts/package-release.mjs --without-course-content`;
 // the last check also needs a package built with `node scripts/package-release.mjs` (dist/WebRecan) and is skipped without it.
 //
 // Usage: node test/test-output.mjs

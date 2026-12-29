@@ -1,5 +1,5 @@
 // Optional starter-code support. It only does anything in a package built with the course content (scripts/package-release.mjs
-// runs scripts/fetch-starter-code.mjs), which has starter-code.json and the files it points to.
+// runs scripts/course-content.mjs), which has starter-code.json and the files it points to.
 
 /** "color_bars.recording.jsonl.gz" -> "color_bars" (the name before the first dot, as recan does). */
 export const stemOf = (name) => name.split("/").pop().split(".")[0];

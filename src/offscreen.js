@@ -9,7 +9,7 @@ import { loadDefaultApprovedPastes, loadIndex, loadInstructions, loadStarterFile
 
 const readBytes = async (path) => {
   const res = await fetch(chrome.runtime.getURL(path));
-  if (!res.ok) throw new Error(`${path}: HTTP ${res.status} (run scripts/setup.mjs?)`);
+  if (!res.ok) throw new Error(`${path}: HTTP ${res.status} (run scripts/package-release.mjs --without-course-content?)`);
   return new Uint8Array(await res.arrayBuffer());
 };
 

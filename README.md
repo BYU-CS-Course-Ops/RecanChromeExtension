@@ -25,7 +25,7 @@ This repo contains only the extension. It does not contain recan itself. See the
 ## Contents
 
 - [Install](#install)
-  - [What `setup.mjs` does](#what-setupmjs-does)
+  - [What the setup steps do](#what-the-setup-steps-do)
   - [Course content](#course-content)
   - [Testing with a local copy of recan](#testing-with-a-local-copy-of-recan)
 - [Settings](#settings)
@@ -58,10 +58,10 @@ This repo contains only the extension. It does not contain recan itself. See the
 You need Chrome 116+, Node 18+ and git. From the repo root (the folder with `manifest.json`) run:
 
 ```
-node scripts/setup.mjs
+node scripts/package-release.mjs --without-course-content
 ```
 
-That runs the extension from this folder without the course content (starter code, instructions and test output). To try those too, run `node scripts/package-release.mjs` (it needs access to the private course repo) and load `dist/WebRecan` instead; see [Course content](#course-content) below.
+That gets Pyodide and the latest recan, so the extension runs from this folder, without the course content (starter code, instructions and test output). To try those too, run `node scripts/package-release.mjs` (no flag; it needs access to the private course repo) and load `dist/WebRecan` instead; see [Course content](#course-content) below.
 
 Then in Chrome: `chrome://extensions` → turn on **Developer mode** → **Load unpacked** → choose this repo.
 
@@ -72,13 +72,13 @@ Then in Chrome: `chrome://extensions` → turn on **Developer mode** → **Load 
 
 A release zip already has Pyodide and the latest recan inside, so there is nothing to run and no repo to clone. Unzip it, then in Chrome: `chrome://extensions` → **Developer mode** → **Load unpacked** → choose the unzipped folder. To update, unzip the new release **over the same folder** (Chrome ties the extension's settings to the folder's location, so a new location starts with default settings) and click the extension's reload icon.
 
-The zip is built by `.github/workflows/release.yml`: a push to `main` whose last commit message contains `RELEASE` in capitals (or running the workflow by hand from the Actions tab) runs `scripts/setup.mjs` (the latest recan and Pyodide), the tests, then `scripts/package-release.mjs`, which pulls the course content in (see [Course content](#course-content)), copies only the files the extension loads into `dist/WebRecan/`, and deletes the temporary clones, and posts the zip to Discord through the `DISCORD_WEBHOOK_URL` repo secret. The zip is deliberately not saved as a workflow artifact (the repo is public and the zip carries private course content), and none of the course content is ever committed: it is fetched into the runner, zipped and thrown away. The zip always carries the starter code, instructions and test output too, fetched with the `COURSE_CONTENT_TOKEN` secret (a read-only token for the private course repo); the workflow fails if it can't fetch them. To build the same folder yourself: `node scripts/setup.mjs && node scripts/package-release.mjs`.
+The zip is built by `.github/workflows/release.yml`: a push to `main` whose last commit message contains `RELEASE` in capitals (or running the workflow by hand from the Actions tab) runs `scripts/package-release.mjs`, which gets Pyodide and the latest recan, pulls the course content in (see [Course content](#course-content)), copies only the files the extension loads into `dist/WebRecan/`, and deletes the temporary clone, and then the tests, and posts the zip to Discord through the `DISCORD_WEBHOOK_URL` repo secret. The zip is deliberately not saved as a workflow artifact (the repo is public and the zip carries private course content), and none of the course content is ever committed: it is fetched into the runner, zipped and thrown away. The zip always carries the starter code, instructions and test output too, fetched with the `COURSE_CONTENT_TOKEN` secret (a read-only token for the private course repo); the workflow fails if it can't fetch them. To build the same folder yourself: `node scripts/package-release.mjs`.
 
 <br>
 
-### What `setup.mjs` does
+### What the setup steps do
 
-It runs three scripts in order. Each one is also runnable on its own.
+`package-release.mjs` starts by running three scripts in order (each is also runnable on its own), which is also how this folder gets set up for the tests and for loading it directly in Chrome.
 
 | Step | Script | What it does | Where it ends up |
 |---|---|---|---|
@@ -107,26 +107,26 @@ approve more. It lives here and not in recan because recan is also used by other
 
 The course content comes from the private **BYU-CS-Course-Ops/CS110-course-content** repo, and it is only ever bundled
 into a package, never kept in this repo or in a clone inside it. `node scripts/package-release.mjs` (what the release
-workflow runs) pulls it in, copies what the extension needs into `dist/WebRecan/` and deletes the clones. It needs access
+workflow runs) pulls it in, copies what the extension needs into `dist/WebRecan/` and deletes the clone. It needs access
 to that repo (on your machine, sign in to GitHub with an account in the organization when git asks; in the workflow, the
 `COURSE_CONTENT_TOKEN` secret). Pass `--without-course-content` to package without it; the extension then works the same
-but skips these checks. Each step makes a sparse, shallow clone in a temporary folder (only the files it needs are
-downloaded, not the 500+ MB repo), works out its index from it, copies just the files the index lists, and removes the
-clone (`scripts/course-content.mjs` does the cloning and copying; the three steps below only decide what to pick).
+but skips these checks. `scripts/course-content.mjs` makes one sparse, shallow clone in a temporary folder (only the
+files it needs are downloaded, not the 500+ MB repo), works out the three indexes below from it, copies just the files
+the indexes list, and removes the clone. Run on its own (`node scripts/course-content.mjs [--into <folder>]`) it does only this step.
 
-**Starter code** (`scripts/fetch-starter-code.mjs`, writes `starter-code.json`): the assignments' starter `.py` files
+**Starter code** (`starter-code.json`): the assignments' starter `.py` files
 (labs are skipped, since students don't submit them). Recordings are also run with `--starter-code`, so a recording that
 doesn't begin with the assignment's starter code is flagged, and pasting the starter code isn't counted as an
 unapproved paste (the same checks the autograder does). See [How does it know which starter code to use?](#how-does-it-know-which-starter-code-to-use)
 
-**Instructions** (`scripts/fetch-instructions.mjs`, writes `instructions.json`): each assignment's `instructions.md`
+**Instructions** (`instructions.json`): each assignment's `instructions.md`
 (labs are skipped). The instructions are looked up for the assignment the extension picked from its starter files.
 Recordings are then run with `--approved-pastes <that assignment's instructions.md>`, so pasting the sample output or
 code from the instructions isn't counted as an unapproved paste. An assignment with no `instructions.md` next to its
 `assignment/` folder just skips this. The progress checks keep theirs in `solution/instructions.md`, so that one file
 is used for them. Nothing else in `solution/` is read.
 
-**Test output** (`scripts/fetch-test-output.mjs`, writes `test-output.json`): Gradescope shows students the expected
+**Test output** (`test-output.json`): Gradescope shows students the expected
 output of a failing test, and they may copy a line from it (an error message, a prompt), so pasting from it counts as
 approved too. That's every dialog file in `test_files/` (the ones the assignment's tests pass to `dialog(...)`) and
 every `*.expected*` file; input data like word lists and books is left out. The autograder's markup (`<<input>>`,
@@ -148,7 +148,7 @@ extension to use it. Run the script again after each change to recan: it's a cop
 
 **To go back to the released recan:**
 
-1. Run `node scripts/setup.mjs`. That pulls the latest release into `upstream/` and rewrites `recan-files.json` to
+1. Run `node scripts/package-release.mjs --without-course-content`. That pulls the latest release into `upstream/` and rewrites `recan-files.json` to
    point at it. (To switch back *without* pulling, run just `node scripts/list-recan-files.mjs`.)
 2. Reload the extension at `chrome://extensions`.
 3. Optionally delete `upstream-local/`. Nothing uses it once `recan-files.json` points at `upstream/`.
@@ -310,7 +310,7 @@ src/                 content.js + content.css   the buttons, red flag, "?" popov
                      main-world-picker.js       runs in the page's own world: hands Gradescope's showPicker() call to the picker
                      viewer.*, sandbox.*        the tab that shows the recan player
 shims/               pydivsufsort.py stand-in
-scripts/             setup.mjs and its steps; package-release.mjs with the course-content steps (fetch-starter-code.mjs, fetch-instructions.mjs, fetch-test-output.mjs, course-content.mjs); use-local-recan.mjs (optional)
+scripts/             package-release.mjs (setup steps: vendor-pyodide.mjs, fetch-upstream.mjs, list-recan-files.mjs; course content: course-content.mjs); use-local-recan.mjs (optional)
 test/                parity.mjs, flags.mjs, gen_synthetic.py, quality_test.py, quality-parity.mjs, settings.mjs, popup.mjs
 default-approved-pastes.txt                 pastes approved for every assignment (edit by hand)
 vendor/  upstream/  recan-files.json   downloaded or generated by setup (git-ignored)
@@ -324,7 +324,7 @@ upstream-local/                            from use-local-recan.mjs (git-ignored
 
 ### How do I update recan?
 
-1. Run `node scripts/setup.mjs` again. The `git pull` brings in the new recan, and step 3 refreshes the file list.
+1. Run `node scripts/package-release.mjs --without-course-content` again. The `git pull` brings in the new recan, and step 3 refreshes the file list.
 2. Reload the extension on `chrome://extensions`.
 3. Run the [parity test](#testing) to confirm the extension still produces the same output as the real recan.
 
