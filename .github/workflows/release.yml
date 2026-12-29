@@ -3,14 +3,15 @@
 # Runs on a push to main whose last commit message contains RELEASE (capital letters, so "release notes" doesn't count),
 # or by hand from the Actions tab.
 # It pulls the latest recan, vendors Pyodide, copies only the files the extension loads, zips them, and sends the zip
-# to the Discord channel behind the DISCORD_WEBHOOK_URL secret. Whoever downloads it unzips it and uses
+# to the Discord channel behind the DISCORD_WEBHOOK_URL secret. The zip is NOT kept as a workflow artifact: this repo is
+# public, and the zip carries private course content. Whoever downloads it unzips it and uses
 # chrome://extensions > Developer mode > Load unpacked: no setup scripts, no repo.
 #
 # The zip always carries the course content too (starter code, instructions and expected test output), so the
 # extension works out of the box.
 #
 # Secrets (repo Settings > Secrets and variables > Actions):
-#   DISCORD_WEBHOOK_URL      required to post to Discord (without it the zip is only kept as a workflow artifact)
+#   DISCORD_WEBHOOK_URL      required: the Discord channel the zip is posted to
 #   COURSE_CONTENT_TOKEN     required: a token that can read BYU-CS-Course-Ops/CS110-course-content (a fine-grained
 #                            personal access token with read-only "Contents" access to that repo).
 name: Release
@@ -91,12 +92,6 @@ jobs:
           zip -qr "../${{ steps.build.outputs.zip_name }}" .
           cat build-info.txt
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ steps.build.outputs.zip_name }}
-          path: dist/${{ steps.build.outputs.zip_name }}
-          retention-days: 30
-
       - name: Post to Discord
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
@@ -105,27 +100,27 @@ jobs:
           RECAN_VERSION: ${{ steps.build.outputs.recan_version }}
           COMMIT_MESSAGE: ${{ github.event.head_commit.message || 'manual run' }}
           COMMIT_SHA: ${{ github.sha }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
           if [ -z "$DISCORD_WEBHOOK_URL" ]; then
-            echo "::warning::DISCORD_WEBHOOK_URL isn't set, so nothing was posted. The zip is in this run's artifacts."
-            exit 0
+            echo "::error::The DISCORD_WEBHOOK_URL secret isn't set, so the zip has nowhere to go."
+            exit 1
           fi
           size=$(stat -c%s "$ZIP")
-          first_line=$(printf '%s' "$COMMIT_MESSAGE" | head -n 1)
-          content="**WebRecan ${EXTENSION_VERSION}** (recan ${RECAN_VERSION})"$'\n'"Commit \`${COMMIT_SHA:0:7}\`: ${first_line}"$'\n'"To use it: unzip, then in chrome://extensions turn on Developer mode, click Load unpacked, and pick the folder."
-          # Discord webhooks take files up to about 10 MB; a bigger zip is only linked.
+          # Discord webhooks take files up to about 10 MB.
           if [ "$size" -gt 10000000 ]; then
-            content="${content}"$'\n'"The zip is too big for Discord (${size} bytes). Download it from the run: ${RUN_URL}"
-            attach=false
-          else
-            attach=true
+            echo "::error::The zip is ${size} bytes, too big to attach to Discord."
+            exit 1
           fi
+          first_line=$(printf '%s' "$COMMIT_MESSAGE" | head -n 1)
+          content=$(printf '%s\n' \
+            "**WebRecan ${EXTENSION_VERSION}** (recan ${RECAN_VERSION})" \
+            "Commit \`${COMMIT_SHA:0:7}\`: ${first_line}" \
+            "" \
+            "1. Download and unzip the attached file." \
+            "2. Open chrome://extensions and turn on Developer mode." \
+            "3. Click Load unpacked and choose the unzipped folder." \
+            "4. To update, unzip over the same folder and click the extension's reload icon.")
           payload=$(jq -n --arg content "$content" '{content: $content, allowed_mentions: {parse: []}}')
-          if [ "$attach" = true ]; then
-            curl -sS --fail-with-body "$DISCORD_WEBHOOK_URL" --form-string "payload_json=$payload" -F "files[0]=@${ZIP};type=application/zip"
-          else
-            curl -sS --fail-with-body "$DISCORD_WEBHOOK_URL" -H "Content-Type: application/json" -d "$payload"
-          fi
+          curl -sS --fail-with-body "$DISCORD_WEBHOOK_URL" --form-string "payload_json=$payload" -F "files[0]=@${ZIP};type=application/zip"
           echo "Posted to Discord"
