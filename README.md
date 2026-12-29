@@ -70,6 +70,12 @@ Then in Chrome: `chrome://extensions` → turn on **Developer mode** → **Load 
 > [!TIP]
 > To update to a newer recan release, see [How do I update recan?](#how-do-i-update-recan) in the FAQ.
 
+### Or: from a release zip (no setup)
+
+A release zip already has Pyodide and the latest recan inside, so there is nothing to run and no repo to clone. Unzip it, then in Chrome: `chrome://extensions` → **Developer mode** → **Load unpacked** → choose the unzipped folder. To update, unzip the new release **over the same folder** (Chrome ties the extension's settings to the folder's location, so a new location starts with default settings) and click the extension's reload icon.
+
+The zip is built by `.github/workflows/release.yml`: a push to `main` whose last commit message contains `RELEASE` in capitals (or running the workflow by hand from the Actions tab) runs `scripts/setup.mjs` (the latest recan and Pyodide), the tests, then `scripts/package-release.mjs`, which copies only the files the extension loads into `dist/WebRecan/`, and posts the zip to Discord through the `DISCORD_WEBHOOK_URL` repo secret. If the optional `COURSE_CONTENT_TOKEN` secret (a token that can read the private course repo) is set, the zip also carries the starter code, instructions and test output; without it, it doesn't. To build the same folder yourself: `node scripts/setup.mjs && node scripts/package-release.mjs`.
+
 <br>
 
 ### What `setup.mjs` does
