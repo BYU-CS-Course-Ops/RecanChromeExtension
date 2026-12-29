@@ -1,6 +1,6 @@
 // Checks that the expected test output (what Gradescope shows as "expected"), passed to recan as
 // --approved-pastes, stops a paste of it being counted as an unapproved paste. Needs `node scripts/setup.mjs`;
-// the last check also needs `node scripts/fetch-test-output.mjs` and is skipped without it.
+// the last check also needs a package built with `node scripts/package-release.mjs` (dist/WebRecan) and is skipped without it.
 //
 // Usage: node test/test-output.mjs
 import assert from "node:assert/strict";
@@ -51,14 +51,15 @@ assert.equal(run("print('never in any output')\n", sources).unapproved.count, 1,
 assert.equal(run("out of stock.\nunrelated\n", sources).unapproved.count, 1, "a paste can't span two files");
 console.log("ok   a paste of the expected test output is approved, other pastes aren't, and files stay separate");
 
-// --- the real course content, when it has been fetched ---
-const indexPath = resolve(root, "test-output.json");
+// --- the real course content, when a package has been built with it (node scripts/package-release.mjs) ---
+const packaged = resolve(root, "dist", "WebRecan");
+const indexPath = resolve(packaged, "test-output.json");
 if (existsSync(indexPath)) {
   const files = JSON.parse(readFileSync(indexPath, "utf8")).assignments["unit4-strings/day4b-substrings/homework4b"];
-  const real = files.map((f) => expectedOutputText(readFileSync(resolve(root, f.src), "utf8"), f.kind));
+  const real = files.map((f) => expectedOutputText(readFileSync(resolve(packaged, f.src), "utf8"), f.kind));
   assert.equal(run(MESSAGE, []).unapproved.count, 1);
   assert.equal(run(MESSAGE, real).unapproved.count, 0, "homework4b's real expected output approves the BREAD message");
   console.log("ok   homework4b's real test output approves 'I'm sorry, the item BREAD is out of stock.'");
 } else {
-  console.log("skip homework4b check: run `node scripts/fetch-test-output.mjs` first");
+  console.log("skip homework4b check: run `node scripts/package-release.mjs` first");
 }

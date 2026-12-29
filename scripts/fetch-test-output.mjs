@@ -1,13 +1,14 @@
-// OPTIONAL. Fetches each CS110 assignment's expected test output so the extension can pass it to recan as
-// --approved-pastes: the Gradescope test results show students the expected output, so a student who copies
-// a line from it (an error message, a prompt) isn't pasting something unapproved.
+// Fetches each CS110 assignment's expected test output so the extension can pass it to recan as --approved-pastes:
+// the Gradescope test results show students the expected output, so a student who copies a line from it (an error
+// message, a prompt) isn't pasting something unapproved. A step of package-release.mjs: it clones the private
+// BYU-CS-Course-Ops/CS110-course-content repo into a temporary folder (see course-content.mjs), copies only the files
+// listed below and test-output.json into the output folder (default dist/WebRecan/), and deletes the clone.
 //
-// Needs access to the private BYU-CS-Course-Ops/CS110-course-content repo. Without it, git cannot
-// clone and this script stops with an "unauthorized" message; the extension works fine without it,
-// it just skips the test output.
+//   node scripts/fetch-test-output.mjs [--into <folder>]
 //
-// Run scripts/fetch-starter-code.mjs too: the extension picks an assignment from its starter files, and
-// the test output is looked up for that assignment.
+// The extension picks an assignment from its starter files, and the test output is looked up for that assignment, so
+// the starter code goes into the same package. Labs are skipped (students don't submit them). The id is the assignment
+// folder relative to canvas/, the same id starter-code.json uses.
 //
 // What it fetches, from each assignment's test_files/ folder (solutions/, solution/ or assignment/):
 //   dialog files   the expected conversation of a program, with the autograder's markup in it (<<inputs>> and
@@ -16,22 +17,10 @@
 //                  the same way the autograder does, which leaves exactly the text Gradescope shows as "expected".
 //   *.expected*    expected output files, shown as-is.
 // Input data (word lists, books, csv files, ...) is not used, even though it sits in the same folder.
-//
-// What it does:
-//   1. Clones the repo into test-output-source/ (git-ignored) as a sparse, shallow clone, so only those
-//      files are downloaded (under 1 MB) instead of the whole 500+ MB repo. Labs are skipped:
-//      students don't submit them, so they never have recordings to check.
-//   2. Writes test-output.json (git-ignored): assignment id -> its files, which is what the extension
-//      reads. The id is the assignment folder relative to canvas/, the same id starter-code.json uses.
-//      Safe to re-run: it pulls new changes.
-import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, sep } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join, relative, sep } from "node:path";
+import { cloneCourseContent, outputDir, writeIndex } from "./course-content.mjs";
 
-const REPO = "https://github.com/BYU-CS-Course-Ops/CS110-course-content.git";
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const dir = join(root, "test-output-source");
 const posix = (path) => path.split(sep).join("/");
 
 // Students don't submit labs (lab1a, old-lab2a-if-else, ...), so they are never needed.
@@ -49,37 +38,8 @@ const SPARSE_PATTERNS = [
 // An assignment's test_files sit in one of these folders, which sit directly in the assignment folder.
 const TEST_FILE_PARENTS = new Set(["solutions", "solution", "assignment"]);
 
-const git = (...args) => execFileSync("git", args, { stdio: "inherit" });
-
-function fail(message) {
-  console.error(`\n${message}\n`);
-  process.exit(1);
-}
-
-let created = false;
-try {
-  if (existsSync(join(dir, ".git"))) {
-    git("-C", dir, "pull", "--ff-only");
-    // Re-apply the patterns, in case they changed since this clone was made.
-    git("-C", dir, "sparse-checkout", "set", "--no-cone", ...SPARSE_PATTERNS);
-  } else {
-    created = true;
-    // Without line-ending conversion, so files are byte-identical on every OS.
-    git("-c", "core.autocrlf=false", "clone", "--filter=blob:none", "--no-checkout", "--depth", "1", REPO, dir);
-    git("-C", dir, "sparse-checkout", "set", "--no-cone", ...SPARSE_PATTERNS);
-    git("-C", dir, "checkout");
-  }
-} catch {
-  // Remove a half-made clone, but never an existing good one (e.g. if a pull fails offline).
-  if (created) rmSync(dir, { recursive: true, force: true });
-  fail(
-    "Could not download the CS110 test output.\n" +
-      "This optional step needs access to the private repo BYU-CS-Course-Ops/CS110-course-content.\n" +
-      "If git asked you to sign in, use a GitHub account that is in the BYU-CS-Course-Ops organization;\n" +
-      "an 'unauthorized' or 'repository not found' error means the account has no access.\n" +
-      "You can skip this step: the extension works without it, it just won't use the test output.",
-  );
-}
+const out = outputDir();
+const { stage: root, dir, commit } = cloneCourseContent("test-output-source", SPARSE_PATTERNS, "test output");
 
 // ---- build test-output.json ----
 
@@ -119,7 +79,6 @@ function walk(current, assignmentDir) {
 }
 walk(canvas, null);
 
-const commit = execFileSync("git", ["-C", dir, "rev-parse", "--short", "HEAD"]).toString().trim();
-writeFileSync(join(root, "test-output.json"), JSON.stringify({ commit, assignments }, null, 1));
+writeIndex({ stage: root, out, indexName: "test-output.json", index: { commit, assignments }, sources: Object.values(assignments).flatMap((files) => files.map((file) => file.src)) });
 const fileCount = Object.values(assignments).reduce((n, files) => n + files.length, 0);
 console.log(`test-output.json: ${Object.keys(assignments).length} assignments, ${fileCount} files (course content ${commit})`);

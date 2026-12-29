@@ -1,5 +1,5 @@
-// Optional starter-code support. It only does anything if scripts/fetch-starter-code.mjs
-// has been run, which creates starter-code.json (and the files it points to).
+// Optional starter-code support. It only does anything in a package built with the course content (scripts/package-release.mjs
+// runs scripts/fetch-starter-code.mjs), which has starter-code.json and the files it points to.
 
 /** "color_bars.recording.jsonl.gz" -> "color_bars" (the name before the first dot, as recan does). */
 export const stemOf = (name) => name.split("/").pop().split(".")[0];
@@ -49,14 +49,14 @@ export async function loadStarterFiles(index, folderId) {
   return Promise.all(
     folder.files.map(async (file) => {
       const res = await fetch(chrome.runtime.getURL(file.src));
-      if (!res.ok) throw new Error(`${file.src}: HTTP ${res.status} (re-run scripts/fetch-starter-code.mjs?)`);
+      if (!res.ok) throw new Error(`${file.src}: HTTP ${res.status} (rebuild with scripts/package-release.mjs?)`);
       return { name: file.name, text: await res.text() };
     }),
   );
 }
 
 // ---- instructions (optional, separate from the starter code) ----
-// Only does anything if scripts/fetch-instructions.mjs has been run, which creates instructions.json.
+// Only does anything in a package built with the course content, which has instructions.json.
 
 let instructionsIndexPromise;
 function loadInstructionsIndex() {
@@ -79,7 +79,7 @@ export async function loadInstructions(folderId) {
   const src = (await loadInstructionsIndex())?.assignments?.[folderId];
   if (!src) return null;
   const res = await fetch(chrome.runtime.getURL(src));
-  if (!res.ok) throw new Error(`${src}: HTTP ${res.status} (re-run scripts/fetch-instructions.mjs?)`);
+  if (!res.ok) throw new Error(`${src}: HTTP ${res.status} (rebuild with scripts/package-release.mjs?)`);
   return res.text();
 }
 
@@ -112,7 +112,7 @@ export function loadDefaultApprovedPastes() {
 }
 
 // ---- test output (optional, separate from the starter code) ----
-// Only does anything if scripts/fetch-test-output.mjs has been run, which creates test-output.json.
+// Only does anything in a package built with the course content, which has test-output.json.
 
 let testOutputIndexPromise;
 function loadTestOutputIndex() {
@@ -148,7 +148,7 @@ export async function loadTestOutput(folderId) {
   return Promise.all(
     files.map(async (file) => {
       const res = await fetch(chrome.runtime.getURL(file.src));
-      if (!res.ok) throw new Error(`${file.src}: HTTP ${res.status} (re-run scripts/fetch-test-output.mjs?)`);
+      if (!res.ok) throw new Error(`${file.src}: HTTP ${res.status} (rebuild with scripts/package-release.mjs?)`);
       return expectedOutputText(await res.text(), file.kind);
     }),
   );

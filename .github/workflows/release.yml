@@ -60,19 +60,9 @@ jobs:
         with:
           node-version: 22
 
-      # Pyodide, the latest recan (main of code-recording-analysis) and the course content from the private course repo.
+      # Pyodide and the latest recan (main of code-recording-analysis).
       - name: Set up the extension
-        run: |
-          if [ -z "$COURSE_CONTENT_TOKEN" ]; then
-            echo "::error::The COURSE_CONTENT_TOKEN secret isn't set, so the course content can't be bundled."
-            exit 1
-          fi
-          git config --global url."https://x-access-token:${COURSE_CONTENT_TOKEN}@github.com/BYU-CS-Course-Ops/CS110-course-content.git".insteadOf "https://github.com/BYU-CS-Course-Ops/CS110-course-content.git"
-          node scripts/setup.mjs --with-course-content
-          # setup.mjs carries on when a course-content step fails; a release must not.
-          for file in starter-code.json instructions.json test-output.json; do
-            test -f "$file" || { echo "::error::$file wasn't created: the course content couldn't be fetched (does the token have access?)"; exit 1; }
-          done
+        run: node scripts/setup.mjs
 
       # Don't ship something that is broken (these need no course content or recordings).
       - name: Test
@@ -82,9 +72,17 @@ jobs:
             node "test/$test.mjs"
           done
 
+      # Pulls the course content (starter code, instructions, test output) from the private course repo into temporary
+      # folders, copies what the extension needs into dist/WebRecan/, and deletes the clones. Fails if it can't.
       - name: Package
         id: build
-        run: node scripts/package-release.mjs
+        run: |
+          if [ -z "$COURSE_CONTENT_TOKEN" ]; then
+            echo "::error::The COURSE_CONTENT_TOKEN secret isn't set, so the course content can't be bundled."
+            exit 1
+          fi
+          git config --global url."https://x-access-token:${COURSE_CONTENT_TOKEN}@github.com/BYU-CS-Course-Ops/CS110-course-content.git".insteadOf "https://github.com/BYU-CS-Course-Ops/CS110-course-content.git"
+          node scripts/package-release.mjs
 
       - name: Zip
         run: |

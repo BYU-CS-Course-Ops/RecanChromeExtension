@@ -1,12 +1,15 @@
 // Builds the folder people load unpacked in Chrome, with everything the extension needs at run time already inside
 // it, so nobody has to run the setup scripts or have the repo: dist/WebRecan/ (the release workflow zips it).
 //
-//   node scripts/setup.mjs [--with-course-content]     (gets Pyodide, the latest recan, and optionally course content)
-//   node scripts/package-release.mjs
+//   node scripts/setup.mjs                                    (gets Pyodide and the latest recan)
+//   node scripts/package-release.mjs [--without-course-content]
 //
 // Only the files the extension actually loads are copied: the extension itself, the vendored Pyodide, the recan source
-// that recan-files.json lists, and, if the course-content steps were run, the starter code, instructions and test output
-// those indexes point to. No .git folders, tests, or the git-ignored *-source folders in full.
+// that recan-files.json lists, and the course content: the starter code, instructions and test output, which the
+// fetch-starter-code.mjs, fetch-instructions.mjs and fetch-test-output.mjs steps pull from the private course repo into
+// temporary folders, copy from, and delete (see course-content.mjs). The course repo needs access (the release workflow
+// uses a token); --without-course-content skips those steps for a package without them. Nothing is left in the repo
+// except dist/.
 import { execFileSync } from "node:child_process";
 import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -42,18 +45,17 @@ const local = recanFiles.filter(({ src }) => !src.startsWith("upstream/") && !sr
 if (local.length) fail(`recan-files.json points at ${local[0].src}, not at upstream/. Run \`node scripts/setup.mjs\` to rebuild it from the released recan.`);
 for (const { src } of recanFiles) copy(src);
 
-// Optional course content, with the files each index points to.
+// Course content: each step puts its files and its index straight into the output folder.
 const content = [];
-const optional = [
-  ["starter-code.json", (index) => index.folders.flatMap((folder) => folder.files.map((file) => file.src))],
-  ["instructions.json", (index) => Object.values(index.assignments)],
-  ["test-output.json", (index) => Object.values(index.assignments).flatMap((files) => files.map((file) => file.src))],
-];
-for (const [name, sources] of optional) {
-  if (!existsSync(join(root, name))) continue;
-  copy(name);
-  for (const src of sources(read(name))) copy(src);
-  content.push(name.replace(".json", ""));
+if (!process.argv.includes("--without-course-content")) {
+  for (const [script, name] of [["fetch-starter-code.mjs", "starter-code"], ["fetch-instructions.mjs", "instructions"], ["fetch-test-output.mjs", "test-output"]]) {
+    try {
+      execFileSync(process.execPath, [join(root, "scripts", script), "--into", out], { stdio: "inherit" });
+    } catch {
+      fail(`${script} failed (see above). Use --without-course-content to package without the course content.`);
+    }
+    content.push(name);
+  }
 }
 
 const extensionVersion = read("manifest.json").version;

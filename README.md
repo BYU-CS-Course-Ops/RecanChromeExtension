@@ -26,9 +26,7 @@ This repo contains only the extension. It does not contain recan itself. See the
 
 - [Install](#install)
   - [What `setup.mjs` does](#what-setupmjs-does)
-  - [Optional: starter-code checks](#optional-starter-code-checks)
-  - [Optional: instructions](#optional-instructions)
-  - [Optional: test output](#optional-test-output)
+  - [Course content](#course-content)
   - [Testing with a local copy of recan](#testing-with-a-local-copy-of-recan)
 - [Settings](#settings)
 - [Code quality checker](#code-quality-checker)
@@ -63,7 +61,7 @@ You need Chrome 116+, Node 18+ and git. From the repo root (the folder with `man
 node scripts/setup.mjs
 ```
 
-If you have access to the private course repo, add `--with-course-content` to also fetch the starter code, instructions and test output (see the optional sections below).
+That runs the extension from this folder without the course content (starter code, instructions and test output). To try those too, run `node scripts/package-release.mjs` (it needs access to the private course repo) and load `dist/WebRecan` instead; see [Course content](#course-content) below.
 
 Then in Chrome: `chrome://extensions` → turn on **Developer mode** → **Load unpacked** → choose this repo.
 
@@ -74,13 +72,13 @@ Then in Chrome: `chrome://extensions` → turn on **Developer mode** → **Load 
 
 A release zip already has Pyodide and the latest recan inside, so there is nothing to run and no repo to clone. Unzip it, then in Chrome: `chrome://extensions` → **Developer mode** → **Load unpacked** → choose the unzipped folder. To update, unzip the new release **over the same folder** (Chrome ties the extension's settings to the folder's location, so a new location starts with default settings) and click the extension's reload icon.
 
-The zip is built by `.github/workflows/release.yml`: a push to `main` whose last commit message contains `RELEASE` in capitals (or running the workflow by hand from the Actions tab) runs `scripts/setup.mjs` (the latest recan and Pyodide), the tests, then `scripts/package-release.mjs`, which copies only the files the extension loads into `dist/WebRecan/`, and posts the zip to Discord through the `DISCORD_WEBHOOK_URL` repo secret. The zip is deliberately not saved as a workflow artifact (the repo is public and the zip carries private course content), and none of the course content is ever committed: it is fetched into the runner, zipped and thrown away. The zip always carries the starter code, instructions and test output too, fetched with the `COURSE_CONTENT_TOKEN` secret (a read-only token for the private course repo); the workflow fails if it can't fetch them. To build the same folder yourself: `node scripts/setup.mjs && node scripts/package-release.mjs`.
+The zip is built by `.github/workflows/release.yml`: a push to `main` whose last commit message contains `RELEASE` in capitals (or running the workflow by hand from the Actions tab) runs `scripts/setup.mjs` (the latest recan and Pyodide), the tests, then `scripts/package-release.mjs`, which pulls the course content in (see [Course content](#course-content)), copies only the files the extension loads into `dist/WebRecan/`, and deletes the temporary clones, and posts the zip to Discord through the `DISCORD_WEBHOOK_URL` repo secret. The zip is deliberately not saved as a workflow artifact (the repo is public and the zip carries private course content), and none of the course content is ever committed: it is fetched into the runner, zipped and thrown away. The zip always carries the starter code, instructions and test output too, fetched with the `COURSE_CONTENT_TOKEN` secret (a read-only token for the private course repo); the workflow fails if it can't fetch them. To build the same folder yourself: `node scripts/setup.mjs && node scripts/package-release.mjs`.
 
 <br>
 
 ### What `setup.mjs` does
 
-It runs three scripts in order. Each one is also runnable on its own. With `--with-course-content` it also runs the three optional course-content scripts below. If those fail, for example because you don't have access to the private repo, setup reports it and finishes anyway.
+It runs three scripts in order. Each one is also runnable on its own.
 
 | Step | Script | What it does | Where it ends up |
 |---|---|---|---|
@@ -105,61 +103,36 @@ approve more. It lives here and not in recan because recan is also used by other
   don't matter, but code isn't made whitespace-insensitive: `x=1` is not `x = 1`).
 - Reload the extension after editing it.
 
-### Optional: starter-code checks
+### Course content
 
-Out of the box the extension doesn't know each assignment's starter code, so it skips the starter-code check. If you
-have access to the private **BYU-CS-Course-Ops/CS110-course-content** repo, one extra command turns the check on:
+The course content comes from the private **BYU-CS-Course-Ops/CS110-course-content** repo, and it is only ever bundled
+into a package, never kept in this repo or in a clone inside it. `node scripts/package-release.mjs` (what the release
+workflow runs) pulls it in, copies what the extension needs into `dist/WebRecan/` and deletes the clones. It needs access
+to that repo (on your machine, sign in to GitHub with an account in the organization when git asks; in the workflow, the
+`COURSE_CONTENT_TOKEN` secret). Pass `--without-course-content` to package without it; the extension then works the same
+but skips these checks. Each step makes a sparse, shallow clone in a temporary folder (only the files it needs are
+downloaded, not the 500+ MB repo), works out its index from it, copies just the files the index lists, and removes the
+clone (`scripts/course-content.mjs` does the cloning and copying; the three steps below only decide what to pick).
 
-```
-node scripts/fetch-starter-code.mjs
-```
+**Starter code** (`scripts/fetch-starter-code.mjs`, writes `starter-code.json`): the assignments' starter `.py` files
+(labs are skipped, since students don't submit them). Recordings are also run with `--starter-code`, so a recording that
+doesn't begin with the assignment's starter code is flagged, and pasting the starter code isn't counted as an
+unapproved paste (the same checks the autograder does). See [How does it know which starter code to use?](#how-does-it-know-which-starter-code-to-use)
 
-It downloads only the assignments' starter `.py` files, about 1.4 MB instead of the whole 500+ MB repo, into
-`starter-code-source/`, and writes `starter-code.json` describing them. Labs are skipped, since students don't submit them. Both are git-ignored, so they stay on your machine. Run it again any
-time to pull new changes, then reload the extension.
+**Instructions** (`scripts/fetch-instructions.mjs`, writes `instructions.json`): each assignment's `instructions.md`
+(labs are skipped). The instructions are looked up for the assignment the extension picked from its starter files.
+Recordings are then run with `--approved-pastes <that assignment's instructions.md>`, so pasting the sample output or
+code from the instructions isn't counted as an unapproved paste. An assignment with no `instructions.md` next to its
+`assignment/` folder just skips this. The progress checks keep theirs in `solution/instructions.md`, so that one file
+is used for them. Nothing else in `solution/` is read.
 
-> [!WARNING]
-> This step needs access to that private repo. If you don't have it, the script stops with an "unauthorized" /
-> "repository not found" error and leaves nothing behind. That's fine: the extension works without it, it just
-> won't check starter code. See [What if the starter-code script says unauthorized?](#what-if-the-starter-code-script-says-unauthorized)
-
-With it set up, recordings are also run with `--starter-code`, so a recording that doesn't begin with the assignment's
-starter code is flagged, and pasting the starter code isn't counted as an unapproved paste (the same checks the
-autograder does). See [How does it know which starter code to use?](#how-does-it-know-which-starter-code-to-use)
-
-### Optional: instructions
-
-If you also have access to that repo, this one extra command makes pasting from the instructions count as approved:
-
-```
-node scripts/fetch-instructions.mjs
-```
-
-It downloads only each assignment's `instructions.md` (labs are skipped) into `instructions-source/` and writes
-`instructions.json`; both are git-ignored. Run it again any time to pull new changes, then reload the extension. The
-instructions are looked up for the assignment the extension picked from its starter files, so run the starter-code
-step too. Recordings are then run with `--approved-pastes <that assignment's instructions.md>`, so pasting the sample
-output or code from the instructions isn't counted as an unapproved paste. An assignment with no `instructions.md` next
-to its `assignment/` folder just skips this. The progress checks keep theirs in `solution/instructions.md`, so that
-one file is used for them. Nothing else in `solution/` is read (the sparse clone only downloads `instructions.md` files).
-
-### Optional: test output
-
-Gradescope shows students the expected output of a failing test, and they may copy a line from it (an error message,
-a prompt). If you have access to the course repo, this makes pasting from it count as approved too:
-
-```
-node scripts/fetch-test-output.mjs
-```
-
-It downloads each assignment's expected test output into `test-output-source/` and writes `test-output.json`; both are
-git-ignored. That's every dialog file in `test_files/` (the ones the assignment's tests pass to `dialog(...)`) and every
-`*.expected*` file; input data like word lists and books is left out. The autograder's markup (`<<input>>`,
+**Test output** (`scripts/fetch-test-output.mjs`, writes `test-output.json`): Gradescope shows students the expected
+output of a failing test, and they may copy a line from it (an error message, a prompt), so pasting from it counts as
+approved too. That's every dialog file in `test_files/` (the ones the assignment's tests pass to `dialog(...)`) and
+every `*.expected*` file; input data like word lists and books is left out. The autograder's markup (`<<input>>`,
 `` ``scored text;name;10`` ``) is removed the same way the autograder does it, leaving the text Gradescope shows. Like
-the instructions, it's looked up for the assignment the extension picked from its starter files, so run the
-starter-code step too. Each file is a separate approved source, so a paste has to fall within one of them.
-
-<br>
+the instructions, it's looked up for the assignment the extension picked from its starter files. Each file is a
+separate approved source, so a paste has to fall within one of them.
 
 ### Testing with a local copy of recan
 
@@ -337,13 +310,11 @@ src/                 content.js + content.css   the buttons, red flag, "?" popov
                      main-world-picker.js       runs in the page's own world: hands Gradescope's showPicker() call to the picker
                      viewer.*, sandbox.*        the tab that shows the recan player
 shims/               pydivsufsort.py stand-in
-scripts/             setup.mjs and its steps; fetch-starter-code.mjs, fetch-instructions.mjs, fetch-test-output.mjs, use-local-recan.mjs (optional)
+scripts/             setup.mjs and its steps; package-release.mjs with the course-content steps (fetch-starter-code.mjs, fetch-instructions.mjs, fetch-test-output.mjs, course-content.mjs); use-local-recan.mjs (optional)
 test/                parity.mjs, flags.mjs, gen_synthetic.py, quality_test.py, quality-parity.mjs, settings.mjs, popup.mjs
 default-approved-pastes.txt                 pastes approved for every assignment (edit by hand)
 vendor/  upstream/  recan-files.json   downloaded or generated by setup (git-ignored)
-starter-code-source/  starter-code.json   from the optional starter-code script (git-ignored)
-instructions-source/  instructions.json   from the optional instructions script (git-ignored)
-test-output-source/   test-output.json     from the optional test-output script (git-ignored)
+dist/                                      made by package-release.mjs: the folder to load unpacked, or zip (git-ignored)
 upstream-local/                            from use-local-recan.mjs (git-ignored)
 ```
 
@@ -373,7 +344,7 @@ When the recording has any of these (each recording is checked on its own):
 - **Any unapproved paste** (a paste of just one `import` line is never counted; pastes shorter than `MIN_PASTED_LINES` in `src/flags.js` are ignored; it is 1, so none are). Large insertions that aren't an IDE action, text copied from earlier in the student's
   own file, or approved starter code.
 - **A starter-code mismatch.** The recording doesn't begin with the assignment's starter code. This is only checked if
-  you set up [the optional starter-code step](#optional-starter-code-checks).
+  you use a package with [the course content](#course-content).
 - **Over 80% written top to bottom.** recan's "top to bottom" score (`recan/top_bottom.py`, the number the player
   shows) is the share of the typed characters written strictly in order, as when copying an answer from another screen.
   The extension works the score out with recan's own function (it isn't in `recan summary --json`), and the **?** card
@@ -408,10 +379,10 @@ recording couldn't be analyzed (it then shows the error). It shows:
 - **Time:** non-idle time out of total time, and the idle time.
 - **Unapproved pastes:** how many, and how many characters in total. Click **Show** (when there is at least one) to see
   the pasted code itself. See [below](#how-do-i-see-the-pasted-code).
-- **Starter code** (only if the optional step is set up): whether the recording matches, doesn't match, or wasn't
+- **Starter code** (only in a package with the course content): whether the recording matches, doesn't match, or wasn't
   checked.
 
-When the optional step is set up it also has a **picker** for which assignment's starter code to use.
+With the course content it also has a **picker** for which assignment's starter code to use.
 
 ---
 
@@ -446,7 +417,7 @@ The pasted code is always shown as plain text, never run. These are the same pas
 
 ### How does it know which starter code to use?
 
-Only if you ran the optional script. It uses the recording's file name: `color_bars.recording.jsonl.gz` goes with
+Only in a package with the course content. It uses the recording's file name: `color_bars.recording.jsonl.gz` goes with
 the starter file `color_bars.py`. Nothing is read from Gradescope's assignment title.
 
 1. **Matching the names.** For each assignment's starter folder it counts how many of the page's recordings have a
@@ -462,12 +433,13 @@ Docker image already contains just that assignment's starter code.
 
 ---
 
-### What if the starter-code script says unauthorized?
+### What if packaging says unauthorized?
 
-It needs access to the private BYU-CS-Course-Ops/CS110-course-content repo. Sign in to GitHub with an account in that
-organization when git asks (on Windows a browser window opens). If you don't have access, skip the script: the
-extension works without it and just doesn't check starter code. Nothing is left behind after a failed run, and if you
-already had a working `starter-code-source/` a failed update never deletes it.
+It needs access to the private BYU-CS-Course-Ops/CS110-course-content repo. On your machine, sign in to GitHub with an
+account in that organization when git asks (on Windows a browser window opens); in the release workflow, check that the
+`COURSE_CONTENT_TOKEN` secret can read that repo. Without access, use `node scripts/package-release.mjs
+--without-course-content`: the extension works without it and just doesn't check starter code. The clones are made in
+temporary folders and removed even when a run fails, so nothing is left behind.
 
 ---
 
