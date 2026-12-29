@@ -119,8 +119,7 @@ jobs:
             "" \
             "1. Download and unzip the attached file." \
             "2. Open chrome://extensions and turn on Developer mode." \
-            "3. Click Load unpacked and choose the unzipped folder." \
-            "4. To update, unzip over the same folder and click the extension's reload icon.")
+            "3. Click Load unpacked and choose the unzipped folder.")
           payload=$(jq -n --arg content "$content" '{content: $content, allowed_mentions: {parse: []}}')
           curl -sS --fail-with-body "$DISCORD_WEBHOOK_URL" --form-string "payload_json=$payload" -F "files[0]=@${ZIP};type=application/zip"
           echo "Posted to Discord"
