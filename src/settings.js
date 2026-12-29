@@ -10,7 +10,7 @@ const WEBRECAN_DEFAULTS = {
   sortOrder: "recordings", // "recordings" (recordings first), "python" (.py files first) or "default" (Gradescope's order)
   autoCollapse: true, // collapse the file Gradescope opens by default
   extensionPicker: true, // on the Add Extension form, WebRecan's own date and time picker for the due and late due date fields (src/extension-times.js)
-  aiAdjustment: true, // marking a rubric item that takes off 19 or 18 points ("This code seems like AI") fills the Point Adjustment with minus the autograder's score (src/ai-adjustment.js)
+  aiAdjustment: true, // marking a rubric item that takes off 19, 18, 9 or 8 points ("This code seems like AI") fills the Point Adjustment with minus the autograder's score (src/ai-adjustment.js)
 };
 
 const WEBRECAN_SORT_ORDERS = ["recordings", "python", "default"];
@@ -94,7 +94,7 @@ function webrecanMonthGrid(year, month) {
 
 // The rubric items that mean "this code seems like AI", told apart by the points they take off (the item's number
 // depends on the rubric's order, and its wording can change).
-const WEBRECAN_AI_ITEM_POINTS = [-19, -18];
+const WEBRECAN_AI_ITEM_POINTS = [-19, -18, -9, -8]; // -9 and -8 are the same two items on assignments with a smaller scale
 
 /** Is this the points button's text ("-19.0", or with Gradescope's "−" sign) of one of those rubric items? */
 function webrecanIsAiItemPoints(pointsText) {
@@ -136,4 +136,60 @@ function webrecanAutograderCandidates(pathname, hrefs = []) {
   }
   add(guess);
   return out;
+}
+
+// ---- the note for the sheet (see ai-adjustment.js and the Apps Script web app in the sheet) ----
+
+/** Only these rubric items (-19, or -9 on a smaller scale; not the -18 and -8 ones) also ask for a note to put in the sheet. */
+const WEBRECAN_NOTE_ITEM_POINTS = [-19, -9];
+
+/** Is this the points button's text of the item that asks for a note? */
+function webrecanIsNoteItemPoints(pointsText) {
+  const points = Number.parseFloat(String(pointsText ?? "").replace(/[\u2212\u2013\u2014]/g, "-").replace(/,/g, "").trim());
+  return WEBRECAN_NOTE_ITEM_POINTS.includes(points);
+}
+
+/** "Jack   Johnson" -> "Jack J" (first name and the last name's initial); one name stays as it is; "" if there is none. */
+function webrecanTaShortName(fullName) {
+  const words = String(fullName ?? "").split(/\s+/).filter(Boolean);
+  if (words.length < 2) return words[0] ?? "";
+  return `${words[0]} ${[...words[words.length - 1]][0]}`;
+}
+
+/**
+ * The assignment's name for the sheet: the part of its title before a colon or a spaced dash ("Homework 4c: Program
+ * Arguments | Gradescope" and "Homework 5c - Counting" both give "Homework 4c" / "Homework 5c").
+ */
+function webrecanAssignmentName(title) {
+  const first = String(title ?? "").split(" | ")[0];
+  return first.split(/:|\s[-\u2013\u2014]\s/)[0].replace(/\s+/g, " ").trim();
+}
+
+/** Today as the sheet writes it: month/day, no zeros ("12/2"). */
+function webrecanNoteDate(now = new Date()) {
+  return `${now.getMonth() + 1}/${now.getDate()}`;
+}
+
+/** The section numbers in the roster's section texts ("C S 110-003: How to Program" gives "003"); several are joined with ", ". "" if none. */
+function webrecanSectionNumbers(texts) {
+  const found = [];
+  for (const text of texts) {
+    const number = /-\s*(\d+)\s*:/.exec(String(text ?? ""))?.[1];
+    if (number && !found.includes(number)) found.push(number);
+  }
+  return found.join(", ");
+}
+
+/** The student as the sheet names them: "Jack Johnson (003)" (just the name if the section isn't known). */
+function webrecanStudentLabel(name, section) {
+  return section ? `${name} (${section})` : name;
+}
+
+/**
+ * The note as the sheet will show it: "Assignment: …", "Note: …", "TA: …", "Date: (12/2)" and, when the submission's address is
+ * known, "View submission" (the sheet bolds the labels and makes the words after "Link:" a hyperlink to that address,
+ * which is sent alongside; see apps-script/AiNotes.gs).
+ */
+function webrecanNoteEntry({ assignment, note, ta, date, url }) {
+  return `Assignment: ${assignment}\n\nNote: ${note}\n\nTA: ${ta}\nDate: (${date})${url ? "\nView submission" : ""}`;
 }

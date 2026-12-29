@@ -5,6 +5,14 @@ import { trackTabReturns } from "./tabreturn.js";
 
 const rememberOpener = trackTabReturns(); // closing a player tab returns you to the tab you opened it from
 
+// Where the "This code seems like AI" notes go: the Google Apps Script web app in the sheet. The address ships inside the
+// extension, so anyone who has the extension or this repo can read it: see "Risks of shipping the address" in the README
+// before filling it in. Leave it empty to turn the notes off.
+const AI_NOTES_URL = "https://script.google.com/macros/s/AKfycbyycb2vFOtKLsOeDbczSrMAZ9dDSLKbnFLHImVqjGStBqynLelQ0IoIwyrd6JvB4P2Y/exec"; // the web app's address, "https://script.google.com/macros/s/.../exec"
+
+/** Is the AI notes sheet's address filled in? */
+const aiNotesConfigured = () => /^https:\/\/script\.google\.com\//.test(AI_NOTES_URL);
+
 const NONE = "none"; // saved choice: don't check starter code for this assignment
 
 /**
@@ -123,6 +131,47 @@ const handlers = {
     const tab = await chrome.tabs.create({ url: viewer.href, ...(from != null && { openerTabId: from }) });
     if (from != null && tab.id != null) await rememberOpener(tab.id, from);
     return {};
+  },
+
+  // Page script: is the AI notes sheet set up ? The page asks before showing its prompt.
+  async "ai-note-status"() {
+    return { configured: aiNotesConfigured() };
+  },
+
+  // Page script: add a note to the AI notes sheet (the Apps Script web app in the sheet). The web app's address is the
+  // constant at the top of this file.
+  async "ai-note"(msg) {
+    if (!aiNotesConfigured()) throw new Error("the sheet's web app address isn't filled in at the top of src/background.js");
+    if (!String(msg.student ?? "").trim() || !String(msg.entry ?? "").trim()) throw new Error("there is no student or note to save");
+    let res;
+    try {
+      // text/plain keeps this a "simple" request: Apps Script web apps don't answer a preflight.
+      res = await fetch(AI_NOTES_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "ai-note", student: msg.student, entry: msg.entry, url: msg.url || "" }),
+      });
+    } catch (e) {
+      throw new Error(`couldn't reach the sheet (${e.message})`);
+    }
+    let reply;
+    const text = await res.text();
+    try {
+      reply = JSON.parse(text);
+    } catch {
+      // Say what did come back: a sign-in page (accounts.google.com) means the deployment isn't open to "Anyone"; Google's
+      // own error page carries the script's error message.
+      let host = "";
+      try {
+        host = new URL(res.url).host;
+      } catch {
+        // no address to show
+      }
+      const snippet = text.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 240);
+      throw new Error(`the sheet's script didn't answer with JSON (HTTP ${res.status} from ${host || "?"}): ${snippet || "(empty reply)"}`);
+    }
+    if (!reply?.ok) throw new Error(reply?.error || "the sheet's script refused the note");
+    return { added: !!reply.added, duplicate: !!reply.duplicate, entry: reply.entry ?? null };
   },
 
   // Viewer tab: the three steps of its loading screen.

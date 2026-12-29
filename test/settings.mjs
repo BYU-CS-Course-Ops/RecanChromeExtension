@@ -7,8 +7,8 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const source = readFileSync(resolve(root, "src/settings.js"), "utf8");
-const { WEBRECAN_DEFAULTS, webrecanIgnored, webrecanCompareFiles, webrecanNormalize, webrecanIsDeadlineField, webrecanParseDateTime, webrecanFormatDateTime, webrecanTodayEndOfDay, webrecanIsAboutNow, webrecanMonthGrid, webrecanIsAiItemPoints, webrecanAdjustmentFor, webrecanAutograderCandidates } = new Function(
-  `${source}; return { WEBRECAN_DEFAULTS, webrecanIgnored, webrecanCompareFiles, webrecanNormalize, webrecanIsDeadlineField, webrecanParseDateTime, webrecanFormatDateTime, webrecanTodayEndOfDay, webrecanIsAboutNow, webrecanMonthGrid, webrecanIsAiItemPoints, webrecanAdjustmentFor, webrecanAutograderCandidates };`,
+const { WEBRECAN_DEFAULTS, webrecanIgnored, webrecanCompareFiles, webrecanNormalize, webrecanIsDeadlineField, webrecanParseDateTime, webrecanFormatDateTime, webrecanTodayEndOfDay, webrecanIsAboutNow, webrecanMonthGrid, webrecanIsAiItemPoints, webrecanAdjustmentFor, webrecanAutograderCandidates, webrecanIsNoteItemPoints, webrecanTaShortName, webrecanAssignmentName, webrecanNoteDate, webrecanNoteEntry, webrecanSectionNumbers, webrecanStudentLabel } = new Function(
+  `${source}; return { WEBRECAN_DEFAULTS, webrecanIgnored, webrecanCompareFiles, webrecanNormalize, webrecanIsDeadlineField, webrecanParseDateTime, webrecanFormatDateTime, webrecanTodayEndOfDay, webrecanIsAboutNow, webrecanMonthGrid, webrecanIsAiItemPoints, webrecanAdjustmentFor, webrecanAutograderCandidates, webrecanIsNoteItemPoints, webrecanTaShortName, webrecanAssignmentName, webrecanNoteDate, webrecanNoteEntry, webrecanSectionNumbers, webrecanStudentLabel };`,
 )();
 
 // ---- hidden files ----
@@ -111,8 +111,8 @@ console.log("ok   the Add Extension form: which fields get the picker, date and 
 
 // ---- the AI rubric item ----
 assert.equal(WEBRECAN_DEFAULTS.aiAdjustment, true, "on by default");
-for (const text of ["-19.0", "-19", "−19.0", " -18.0 ", "-18", "−18.0"]) assert.equal(webrecanIsAiItemPoints(text), true, text);
-for (const text of ["-17.0", "-20.0", "19.0", "18", "+19", "0", "", null, "This code seems like AI"]) assert.equal(webrecanIsAiItemPoints(text), false, String(text));
+for (const text of ["-19.0", "-19", "−19.0", " -18.0 ", "-18", "−18.0", "-9.0", "−9", "-8.0", " -8 "]) assert.equal(webrecanIsAiItemPoints(text), true, text);
+for (const text of ["-7.0", "-10.0", "9.0", "-17.0", "-20.0", "19.0", "18", "+19", "0", "", null, "This code seems like AI"]) assert.equal(webrecanIsAiItemPoints(text), false, String(text));
 assert.equal(webrecanAdjustmentFor("100.0"), "-100");
 assert.equal(webrecanAdjustmentFor("85.5"), "-85.5");
 assert.equal(webrecanAdjustmentFor(" 12.250 "), "-12.25");
@@ -136,6 +136,35 @@ assert.deepEqual(
 assert.deepEqual(webrecanAutograderCandidates(quality, ["https://www.gradescope.com/courses/1372849/questions/74653457/submissions/4418164619/grade/"])[0], "/courses/1372849/questions/74653457/submissions/4418164619/grade", "links come before the guess");
 assert.deepEqual(webrecanAutograderCandidates("/courses/1/assignments/2/submissions/3", []), [], "not a grade page");
 console.log("ok   the AI rubric items: recognizing them by their points, the adjustment, and where the autograder page may be");
+
+// ---- the note for the sheet ----
+for (const text of ["-19.0", "−19.0", "-19", "-9.0", "−9", "-9"]) assert.equal(webrecanIsNoteItemPoints(text), true, text);
+for (const text of ["-18.0", "-8.0", "-20.0", "-10.0", "19.0", "9.0", "", null]) assert.equal(webrecanIsNoteItemPoints(text), false, String(text));
+assert.equal(webrecanTaShortName("Jack   Johnson"), "Jack J");
+assert.equal(webrecanTaShortName("  Mary Ann  van Der Berg "), "Mary B");
+assert.equal(webrecanTaShortName("Cher"), "Cher");
+assert.equal(webrecanTaShortName(""), "");
+assert.equal(webrecanTaShortName(undefined), "");
+assert.equal(webrecanAssignmentName("Homework 4c: Program Arguments | Gradescope"), "Homework 4c");
+assert.equal(webrecanAssignmentName("Homework 4c: Program Arguments"), "Homework 4c");
+assert.equal(webrecanAssignmentName("Progress Check 3 | Progress Check 3 | x"), "Progress Check 3");
+assert.equal(webrecanAssignmentName("  Project  2 : Words "), "Project 2");
+assert.equal(webrecanAssignmentName("Homework 5c - Counting"), "Homework 5c");
+assert.equal(webrecanAssignmentName("Homework 5c – Counting | Gradescope"), "Homework 5c", "an en dash too");
+assert.equal(webrecanAssignmentName("Project 2 - Words: part 1"), "Project 2");
+assert.equal(webrecanAssignmentName("Check-in 3"), "Check-in 3", "a hyphen inside a word stays");
+assert.equal(webrecanAssignmentName("Homework 5c"), "Homework 5c");
+assert.equal(webrecanAssignmentName(undefined), "");
+assert.equal(webrecanNoteDate(new Date(2026, 11, 2)), "12/2");
+assert.equal(webrecanNoteDate(new Date(2027, 0, 15)), "1/15");
+assert.equal(webrecanNoteEntry({ assignment: "Homework 4c", note: "Inline Code Completion", ta: "Jack J", date: "12/2" }), "Assignment: Homework 4c\n\nNote: Inline Code Completion\n\nTA: Jack J\nDate: (12/2)");
+assert.equal(webrecanNoteEntry({ assignment: "Homework 4c", note: "Inline Code Completion", ta: "Jack J", date: "12/2", url: "https://www.gradescope.com/x" }), "Assignment: Homework 4c\n\nNote: Inline Code Completion\n\nTA: Jack J\nDate: (12/2)\nView submission", "with the submission's address, the view-submission line is added (the address itself goes alongside)");
+assert.equal(webrecanStudentLabel("Jack Johnson", "003"), "Jack Johnson (003)");
+assert.equal(webrecanStudentLabel("Jack Johnson", null), "Jack Johnson", "no section known: just the name");
+assert.equal(webrecanSectionNumbers(["C S 110-003: How to Program"]), "003");
+assert.equal(webrecanSectionNumbers(["CS 110-012: How to Program", "C S 110-003: How to Program", "C S 110-003: How to Program"]), "012, 003", "several sections, each once");
+assert.equal(webrecanSectionNumbers(["No section here", "", null]), "");
+console.log("ok   the note for the sheet: which item asks for it, and the names and date that go in it");
 
 // ---- wiring ----
 const manifest = JSON.parse(readFileSync(resolve(root, "manifest.json"), "utf8"));

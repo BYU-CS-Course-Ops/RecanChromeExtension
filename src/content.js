@@ -1236,21 +1236,33 @@ async function createExtension({ ids, token }, body) {
   if (!res.ok) throw new Error(`HTTP ${res.status} ${(await res.text()).slice(0, 300)}`);
 }
 
-async function lockResubmission() {
+/**
+ * Lock the student: an extension whose due date has passed. By default it asks first and alerts on trouble (the Lock Assignment
+ * button); `{ confirmFirst: false }` (the note prompt's "Add to Sheet and Lock Assignment") skips the question and reports instead.
+ * Resolves { ok, error }: ok only once the student's dates, read again afterwards, show them locked.
+ */
+async function lockResubmission({ confirmFirst = true } = {}) {
   const ctx = lockContext();
-  if (!ctx) return;
-  lockButton.disabled = true;
+  if (!ctx) return { ok: false, error: "couldn't tell which student and assignment to lock" };
+  if (lockButton) lockButton.disabled = true;
   try {
-    const eff = await currentDates(ctx.ids, ctx.owner);
-    const due = lockDueDate();
-    const format = (d) => new Intl.DateTimeFormat("en-US", { timeZone: LOCK_TIME_ZONE, dateStyle: "medium", timeStyle: "short" }).format(d);
-    if (!confirm(`Lock the assignment for ${ctx.who}\non ${ctx.title}?\n\n${describeDates(eff)}\n\nThis replaces it with an extension due ${format(due)} and removes the late due date.`)) return;
-    await createExtension(ctx, lockBody(ctx.owner.userId, isoNoMillis(due)));
-    refreshDates(ctx.ids, ctx.owner);
+    if (confirmFirst) {
+      const eff = await currentDates(ctx.ids, ctx.owner);
+      const due = lockDueDate();
+      const format = (d) => new Intl.DateTimeFormat("en-US", { timeZone: LOCK_TIME_ZONE, dateStyle: "medium", timeStyle: "short" }).format(d);
+      if (!confirm(`Lock the assignment for ${ctx.who}\non ${ctx.title}?\n\n${describeDates(eff)}\n\nThis replaces it with an extension due ${format(due)} and removes the late due date.`)) return { ok: false, error: "cancelled" };
+    }
+    await createExtension(ctx, lockBody(ctx.owner.userId, isoNoMillis(lockDueDate())));
+    extensionPages.delete(ctx.ids.assignment);
+    const after = await currentDates(ctx.ids, ctx.owner); // read it back to be sure it took
+    dateState = { key: `${ctx.ids.assignment}:${ctx.owner.userId}`, eff: after, loaded: true };
+    if (!after || !isLocked(after)) return { ok: false, error: "Gradescope accepted it, but the student doesn't show as locked" };
+    return { ok: true };
   } catch (e) {
-    alert(`WebRecan: Gradescope didn't accept it. ${e.message}`);
+    if (confirmFirst) alert(`WebRecan: Gradescope didn't accept it. ${e.message}`);
+    return { ok: false, error: e.message };
   } finally {
-    lockButton.disabled = false;
+    if (lockButton) lockButton.disabled = false;
     paintLockButton();
   }
 }

@@ -1,11 +1,13 @@
 {
   "manifest_version": 3,
   "name": "WebRecan",
-  "version": "1.17.0",
+  "version": "1.18.0",
   "description": "View BYU recan code recordings directly from Gradescope.",
   "host_permissions": [
     "https://www.gradescope.com/*",
-    "https://production-gradescope-uploads.s3-us-west-2.amazonaws.com/*"
+    "https://production-gradescope-uploads.s3-us-west-2.amazonaws.com/*",
+    "https://script.google.com/*",
+    "https://script.googleusercontent.com/*"
   ],
   "content_scripts": [
     {

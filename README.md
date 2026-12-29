@@ -204,12 +204,35 @@ so they follow your Chrome profile to another computer when sync is on.
   hands that over). The release date and the edit form keep the browser's picker. Turn it off with the switch in the
   popup.
 - **"This code seems like AI" adjustment.** On a grade page, marking the **This code seems like AI** rubric item (found by
-  the points it takes off: **-19.0** or **-18.0**, set in `src/settings.js`) fills the **Point Adjustment** box with minus the autograder's score (100.0/100.0 gives `-100`); unmarking it clears what
+  the points it takes off: **-19.0**, **-18.0**, **-9.0** or **-8.0**, set in `src/settings.js`; the last two are the same items on assignments with a smaller scale) fills the **Point Adjustment** box with minus the autograder's score (100.0/100.0 gives `-100`); unmarking it clears what
   was filled. The autograder is another question of the same assignment, so its grade page is loaded in a hidden frame
   (a link on the page, else the question and submission numbers one before this page's) and used only if it says
   "Autograder Results" and shows a total. A box that already has something else in it is left alone, and so is a change
   Gradescope makes by itself when you move to another student. If the score can't be found, the box is left empty and
   the console says so. Turn it off with the switch in the popup. The code is `src/ai-adjustment.js`.
+- **AI notes sheet.** Marking the **-19.0** (or **-9.0**) item, not the -18.0 or -8.0 one, also opens a prompt: *Why does this code seem like
+  AI?* Typing a short reason (like `Inline Code Completion`) and pressing **Add to sheet** adds
+  an entry (`Assignment: Homework 4c`, `Note: Inline Code Completion`, `TA: Jack J`, `Date: (12/2)`, `View submission`, a hyperlink to the submission's grade page) under the student's name and section (`Jack Johnson (003)`) in a Google Sheet. (Setting `LOCK_AFTER_NOTE` to `true` in `src/ai-adjustment.js` makes it also lock the assignment for that student, like the
+  **Lock Assignment** button without its question, and read their dates back to confirm; it is off for now.) The section is read from the course roster (the Memberships page, loaded in a hidden frame while you type the note; the number
+  in the student's `C S 110-003: …` section), and the student is filed under just their name, with a note in the toast, if they aren't found there. The student comes
+  from the page, the assignment is its title before a colon or a spaced dash (`Homework 5c - Counting` gives `Homework 5c`), the TA is the name in the sidebar (first name and last
+  initial) and the date is today's. **Skip** (or Escape) closes the prompt without saving, and unmarking the item doesn't
+  change the sheet. The sheet is filled by a Google Apps Script web app that lives in the sheet. A copy of its code is kept in `apps-script/AiNotes.gs`, but it is not deployed from there: paste it into the sheet's Apps Script project and deploy a new version from the Apps Script dashboard. Its
+  address (`AI_NOTES_URL`) is a constant at the top of `src/background.js` and ships with the extension; left empty, the
+  prompt just says it isn't set up. The extension POSTs (as `text/plain`, from the background script) the JSON
+  `{ "action": "ai-note", "student", "entry" }` (the extension builds the finished line, as the four labeled lines above, and requires the note; the script only files it) and the script
+  must answer JSON: `{ "ok": true, "added": true, "entry": "…" }` (`"duplicate": true` instead of `added` if the note was
+  already there), or `{ "ok": false, "error": "…" }`.
+
+  **Risks of shipping the address.** There is no password: the web app's address is the only thing protecting the sheet,
+  and it is plain text in the extension's files and in this repo, so anyone who has the extension (a Chrome extension is
+  just unzipped JavaScript) or can read the repo can use it. With it a person can add lines to the AI notes worksheet,
+  under any student's name or a made-up one, and can fill it with junk or use up the script's daily quota. They can't
+  read the sheet or remove anything, as long as the script only appends. Nothing says who added a note (the TA's name in
+  it is typed by the extension and can be forged). To reduce the risk: keep this repo private and share the extension
+  only with TAs; keep the script append-only; and if the address gets out, deploy the script again as a new deployment
+  (a new address), disable the old one under **Deploy → Manage deployments**, and ship the new address in
+  `src/background.js` (old copies of the extension then stop being able to add notes).
 
 The rules and defaults are in `src/settings.js`; the popup is `src/popup.html`, `popup.js` and `popup.css`.
 
@@ -274,7 +297,7 @@ and checks the output is **identical** for both things the extension uses: the p
 (`recan summary --json ... --exclude .html`). `RECAN` is your installed `recan` command (it needs recan's Python
 dependencies). To include starter code, also set `STARTER_DIR=<folder of the assignment's starter .py files>`.
 `node test/flags.mjs [folder of .gz recordings]` checks how recan's analysis becomes the flags and the pasted-code snippets,
-including rebuilding the whole file at a paste (with a folder, it also compares them with recan's real output). `node test/tabreturn.mjs` checks the return-to-Gradescope behavior with stand-ins for Chrome's tab APIs. `node test/previous-submissions.mjs` checks how the Previous Submission(s) test is read. `node test/instructions.mjs` checks that a paste from the instructions is approved only when the instructions are passed in, and `node test/test-output.mjs` does the same for the expected test output. `node test/cross-file.mjs` checks that code moved between two files' recordings is an internal paste only when both are analyzed together. `node test/settings.mjs` checks the hide and sort rules, `node test/popup.mjs` checks the toolbar popup and `node test/extension-times.mjs` checks the date picker on the Add an Extension form and `node test/ai-adjustment.mjs` checks the AI rubric item's point adjustment. Run the parity test after every upstream update. `python3 test/gen_synthetic.py <folder>` writes extra edge-case recordings.
+including rebuilding the whole file at a paste (with a folder, it also compares them with recan's real output). `node test/tabreturn.mjs` checks the return-to-Gradescope behavior with stand-ins for Chrome's tab APIs. `node test/previous-submissions.mjs` checks how the Previous Submission(s) test is read. `node test/instructions.mjs` checks that a paste from the instructions is approved only when the instructions are passed in, and `node test/test-output.mjs` does the same for the expected test output. `node test/cross-file.mjs` checks that code moved between two files' recordings is an internal paste only when both are analyzed together. `node test/settings.mjs` checks the hide and sort rules, `node test/popup.mjs` checks the toolbar popup and `node test/extension-times.mjs` checks the date picker on the Add an Extension form and `node test/ai-adjustment.mjs` checks the AI rubric item's point adjustment and note prompt. Run the parity test after every upstream update. `python3 test/gen_synthetic.py <folder>` writes extra edge-case recordings.
 
 > [!WARNING]
 > Keep real recordings out of this repo; they're student work (`*.gz` is git-ignored).

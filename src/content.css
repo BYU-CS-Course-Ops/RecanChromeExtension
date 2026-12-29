@@ -28,7 +28,7 @@
   padding: 12px 14px; background: #fff; color: #202124; border: 1px solid #dadce0; border-radius: 8px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, .22); font: 13px/1.4 system-ui, sans-serif; text-align: left; }
 .webrecan-pop .title { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid #e8eaed;
-  font: 600 12px ui-monospace, Menlo, monospace; overflow-wrap: anywhere; }
+  font: 600 12px ui-monospace, Menlo, monospace; overflow-wrap: anywhere; white-space: pre-wrap; }
 .webrecan-pop .row { margin: 8px 0; padding-left: 10px; border-left: 3px solid #dadce0; }
 .webrecan-pop .row.flag { border-left-color: #d93025; }
 .webrecan-pop .row strong { display: block; font-size: 12px; color: #5f6368; text-transform: uppercase; letter-spacing: .03em; }
@@ -205,3 +205,18 @@
 
 .webrecan-pickerdialog .buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .webrecan-pickerdialog button.ok { border-color: #1a73e8; background: #1a73e8; color: #fff; }
+
+/* the note asked for when the -19 "seems like AI" item is marked (src/ai-adjustment.js) */
+.webrecan-notedialog { position: fixed; inset: 0; z-index: 2147483000; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.4); font: 14px/1.45 system-ui, sans-serif; }
+.webrecan-notedialog .box { box-sizing: border-box; width: min(460px, calc(100vw - 32px)); padding: 18px 20px 16px; border-radius: 12px; background: #fff; color: #202124; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3); }
+.webrecan-notedialog .title { margin-bottom: 10px; font-size: 17px; font-weight: 700; }
+.webrecan-notedialog input.note { box-sizing: border-box; width: 100%; margin: 0; padding: 8px 10px; border: 1.5px solid #dadce0; border-radius: 8px; background: #fff; color: #202124; font: 14px/1.4 system-ui, sans-serif; }
+.webrecan-notedialog input.note:focus { border-color: #1a73e8; outline: none; box-shadow: 0 0 0 1px #1a73e8; }
+.webrecan-notedialog .problem { margin-top: 8px; color: #b3261e; font-size: 12.5px; }
+.webrecan-notedialog .problem:empty { display: none; }
+.webrecan-notedialog .buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.webrecan-notedialog button { box-sizing: border-box; min-width: 0; min-height: 0; margin: 0; padding: 6px 16px; border: 1.5px solid #dadce0; border-radius: 6px; background: #fff; color: #202124; font: 600 13px/1.4 system-ui, sans-serif; cursor: pointer; }
+.webrecan-notedialog button.save { border-color: #1a73e8; background: #1a73e8; color: #fff; }
+.webrecan-notedialog button:disabled { opacity: 0.5; cursor: default; }
+.webrecan-notetoast { position: fixed; right: 20px; bottom: 20px; z-index: 2147483000; max-width: min(420px, calc(100vw - 40px)); padding: 10px 14px; border-radius: 8px; background: #202124; color: #fff; font: 13px/1.45 system-ui, sans-serif; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); overflow-wrap: anywhere; white-space: pre-wrap; }
+.webrecan-notetoast.error { background: #b3261e; }
